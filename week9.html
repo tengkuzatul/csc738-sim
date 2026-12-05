@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSC738 Week 9: Unsupervised learning</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* ===== Edit these links each semester (see CONFIG in the script at the bottom too) ===== */
+:root{
+  --ink:#24253A; --muted:#5E5F75; --paper:#F7F7FB; --panel:#FFFFFF; --line:#DCDCE8;
+  --brand:#4B4C8F; --brand-soft:#ECECF5; --classA:#4B4C8F; --classB:#C2701F; --ok:#2E7D4F; --bad:#B23A3A;
+  --focus:#1D6FA5;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --ink:#E7E7F2; --muted:#A9AAC2; --paper:#16172A; --panel:#1F2038; --line:#34365A;
+    --brand:#9EA0E8; --brand-soft:#2A2B4A; --classA:#8E90E0; --classB:#E39B52; --ok:#6CC08F; --bad:#E07A7A; --focus:#7FB8E6;
+    color-scheme: dark; }
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto} *{transition:none!important} }
+body{margin:0;background:var(--paper);color:var(--ink);font-family:"Source Sans 3",Arial,sans-serif;font-size:18px;line-height:1.55}
+a{color:var(--brand)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+header.top{padding:40px 0 8px}
+.course{color:var(--muted);font-weight:600;margin:0 0 6px}
+h1{font-size:44px;line-height:1.1;margin:0 0 14px;letter-spacing:-0.01em}
+h2{font-size:30px;line-height:1.2;margin:0 0 8px}
+h3{font-size:21px;margin:22px 0 6px}
+p{margin:0 0 12px;max-width:72ch}
+.lead{font-size:20px;color:var(--muted);max-width:64ch}
+code,.mono{font-family:"JetBrains Mono","Courier New",monospace;font-size:0.88em}
+
+/* Explorer: the one bold element */
+.explorer{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:28px;align-items:start;margin:28px 0 12px}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px}
+canvas{display:block;width:100%;height:auto;border-radius:10px;touch-action:none}
+.controls{display:flex;flex-direction:column;gap:16px}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg button{font:inherit;font-size:16px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:var(--paper)}
+label.ctl{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:16px}
+label.ctl span.val{font-weight:400;color:var(--muted)}
+input[type=range]{width:100%;accent-color:var(--brand)}
+.scores{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.score{background:var(--brand-soft);border-radius:12px;padding:10px 14px}
+.score b{display:block;font-size:28px;line-height:1.1}
+.score small{color:var(--muted);font-size:14px}
+.hint{font-size:16px;color:var(--muted);background:var(--panel);border-left:4px solid var(--brand);padding:10px 14px;border-radius:0 10px 10px 0}
+.legend{display:flex;gap:18px;font-size:15px;color:var(--muted);margin-top:8px}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+
+/* Progress */
+.progress{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px 24px;margin:28px 0}
+.progress ol{margin:10px 0 0;padding-left:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 24px}
+.progress li label{display:flex;gap:10px;align-items:flex-start;cursor:pointer;font-size:16px}
+.progress input{margin-top:5px;accent-color:var(--brand);width:18px;height:18px}
+.bar{height:10px;background:var(--brand-soft);border-radius:999px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;width:0;background:var(--brand);transition:width .3s}
+
+/* Units */
+nav.units{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0}
+nav.units a{font-size:15px;text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:4px 12px;color:var(--ink);background:var(--panel)}
+section.unit{border-top:1px solid var(--line);padding:44px 0 20px}
+.unit-head{display:flex;gap:16px;align-items:baseline}
+.num{font-weight:700;color:var(--brand);font-size:30px;min-width:1.6em}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;margin-top:16px}
+.video{aspect-ratio:16/9;background:var(--brand-soft);border-radius:14px;display:flex;align-items:center;justify-content:center;color:var(--muted);text-align:center;padding:16px;overflow:hidden}
+.video iframe{width:100%;height:100%;border:0}
+.slides{aspect-ratio:16/9;background:var(--brand-soft);border-radius:14px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:var(--muted);margin-top:14px}
+.slides.pdf{aspect-ratio:auto;height:min(80vh,760px)}
+.slides iframe{width:100%;height:100%;border:0}
+ul.key{margin:0;padding-left:20px} ul.key li{margin-bottom:6px}
+.demo{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-top:18px}
+.demo h3{margin-top:0}
+.out{font-size:20px;font-weight:700}
+.out.A{color:var(--classA)} .out.B{color:var(--classB)}
+svg text{font-family:"Source Sans 3",Arial,sans-serif}
+.demo svg{max-width:620px;display:block}
+
+/* Quiz */
+.quiz{margin-top:18px}
+.q{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 20px;margin-bottom:12px}
+.q p.stem{font-weight:600;margin-bottom:10px}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opts button{text-align:left;font:inherit;font-size:17px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}
+.opts button.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--panel))}
+.opts button.wrong{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,var(--panel))}
+.fb{margin-top:10px;font-size:16px}
+.fb.right{color:var(--ok)} .fb.wrong{color:var(--bad)}
+.fb span{color:var(--ink)}
+
+table.cmp{border-collapse:collapse;width:100%;font-size:16px;margin-top:12px}
+table.cmp th,table.cmp td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+table.cmp th{color:var(--muted);font-weight:600}
+.tablewrap{overflow-x:auto}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 20px}
+textarea{width:100%;min-height:110px;font:inherit;font-size:16px;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.btn{display:inline-block;font:inherit;font-weight:600;padding:10px 18px;border-radius:10px;background:var(--brand);color:var(--paper);text-decoration:none;border:0;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--brand);border:1px solid var(--brand)}
+footer{color:var(--muted);font-size:15px;padding:40px 0 60px;border-top:1px solid var(--line);margin-top:40px}
+
+@media (max-width:860px){
+  h1{font-size:34px}
+  .explorer,.grid2,.cards{grid-template-columns:1fr}
+}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{font-family:"JetBrains Mono","Courier New",monospace;font-size:15px;padding:4px 10px;border-radius:8px;background:var(--brand-soft);color:var(--ink)}
+input.txt{width:100%;font:inherit;font-size:17px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink)}
+.wbar{display:grid;grid-template-columns:110px 1fr 60px;gap:10px;align-items:center;margin:6px 0;font-size:16px}
+.wbar i{display:block;height:18px;border-radius:6px;background:var(--brand);transition:width .2s}
+.tf{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.tf .q{margin:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <p class="course">CSC738 Advanced Machine Learning, Week 9 self-study</p>
+  <h1>Unsupervised learning: finding groups without labels</h1>
+  <p class="lead">Watch k-means and DBSCAN group points that have no labels. Change the shape of the data, add noise, and see which method copes, with the silhouette score updating live. Then work through hierarchical clustering, Gaussian mixtures, PCA, t-SNE and how to choose the number of clusters.</p>
+</header>
+
+<div class="explorer" id="explorer">
+  <div class="stage">
+    <svg id="clSvg" viewBox="0 0 480 480" width="100%" role="img" aria-label="Scatter plot of unlabelled points coloured by the cluster the selected method assigns"></svg>
+    <div class="legend"><span>Colours: clusters</span><span>✕ in grey: noise (DBSCAN)</span><span>Large +: k-means centroids</span></div>
+  </div>
+  <div class="controls">
+    <div>
+      <p style="font-weight:600;margin-bottom:6px">Data shape</p>
+      <div class="seg" id="dSeg" role="group" aria-label="Choose a data shape">
+        <button data-d="blobs" aria-pressed="true">Blobs</button><button data-d="moons" aria-pressed="false">Two moons</button><button data-d="rings" aria-pressed="false">Rings</button><button data-d="uneven" aria-pressed="false">Uneven sizes</button>
+      </div>
+    </div>
+    <label class="ctl" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" id="noise"> Add 20 noise points</label>
+    <div>
+      <p style="font-weight:600;margin-bottom:6px">Method</p>
+      <div class="seg" id="mSeg" role="group" aria-label="Choose a method">
+        <button data-m="km" aria-pressed="true">k-means</button><button data-m="db" aria-pressed="false">DBSCAN</button>
+      </div>
+    </div>
+    <label class="ctl" id="kCtl">Number of clusters k <span class="val" id="kVal">3</span><input type="range" id="k" min="2" max="6" value="3"></label>
+    <label class="ctl" id="eCtl" hidden>Radius eps <span class="val" id="eVal">0.080</span><input type="range" id="eps" min="0.02" max="0.15" step="0.005" value="0.08"></label>
+    <label class="ctl" id="pCtl" hidden>minPts <span class="val" id="pVal">5</span><input type="range" id="mp" min="2" max="12" value="5"></label>
+    <div class="scores">
+      <div class="score"><b id="silOut">–</b><small>Silhouette score</small></div>
+      <div class="score"><b id="cntOut">–</b><small id="cntLbl">Clusters found</small></div>
+    </div>
+    <p style="display:flex;gap:10px;flex-wrap:wrap;margin:0"><button class="btn" id="stepB">One k-means step</button><button class="btn ghost" id="runB">Run to the end</button><button class="btn ghost" id="newB">New data</button></p>
+    <p class="hint" id="hint"></p>
+  </div>
+</div>
+
+<section class="progress" aria-labelledby="progTitle">
+  <h2 id="progTitle">Your plan for this week</h2>
+  <p>About 4 hours in total. Tick each step as you finish it; your ticks are saved in this browser only.</p>
+  <div class="bar" aria-hidden="true"><i id="barFill"></i></div>
+  <p id="progText" style="font-size:15px;color:var(--muted);margin-top:6px"></p>
+  <ol id="checklist"></ol>
+  <nav class="units" aria-label="Jump to a topic">
+    <a href="#slides">Slides</a><a href="#intro">Similarity</a><a href="#kmeans">k-means</a><a href="#hier">Hierarchical</a><a href="#dbscan">DBSCAN</a><a href="#gmm">GMM</a><a href="#pca">PCA</a><a href="#tsne">t-SNE</a><a href="#eval">Choosing k</a><a href="#practice">Lab</a>
+  </nav>
+</section>
+
+<section class="unit" id="slides">
+  <h2>Lecture slides</h2>
+  <p>Part 1 covers the four clustering methods; Part 2 covers PCA and t-SNE; Part 3 covers how to choose k and evaluate clusters. Skim the slides first, then come back to them as you work through each topic.</p>
+  <div class="slides" id="slideBox"></div>
+  <p id="slideLink" style="margin-top:10px"></p>
+</section>
+
+<section class="unit" id="intro">
+  <div class="unit-head"><span class="num">1</span><h2>Unsupervised learning and similarity</h2></div>
+  <div class="grid2">
+    <div class="video" data-video="intro"></div>
+    <div>
+      <ul class="key">
+        <li>Unsupervised learning finds structure in data without labels: groups, simpler views, outliers.</li>
+        <li>Uses: customer segmentation, topic grouping, fraud and anomaly detection, data visualisation.</li>
+        <li>Similarity is distance: Euclidean (straight line), Manhattan (grid), cosine (direction).</li>
+        <li>Always standardise first, or features with large numbers dominate the distance.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="demo">
+    <h3>Try it: why scaling matters</h3>
+    <p>Two customers. Change their income and age, then switch standardising on and off.</p>
+    <div class="cards" style="margin-top:0">
+      <label class="ctl">Customer A income (RM) <span class="val" id="aIVal"></span><input type="range" id="aI" min="2000" max="10000" step="100" value="5000"></label>
+      <label class="ctl">Customer B income (RM) <span class="val" id="bIVal"></span><input type="range" id="bI" min="2000" max="10000" step="100" value="5100"></label>
+      <label class="ctl">Customer A age <span class="val" id="aAVal"></span><input type="range" id="aA" min="18" max="70" value="30"></label>
+      <label class="ctl">Customer B age <span class="val" id="bAVal"></span><input type="range" id="bA" min="18" max="70" value="60"></label>
+    </div>
+    <label class="ctl" style="flex-direction:row;align-items:center;gap:10px;margin-top:10px"><input type="checkbox" id="std"> Standardise (income std RM 1,500; age std 12 years)</label>
+    <div class="scores" style="grid-template-columns:repeat(2,1fr)">
+      <div class="score"><b id="dOut">–</b><small>Euclidean distance</small></div>
+      <div class="score"><b id="shOut">–</b><small>Share of the distance from income</small></div>
+    </div>
+    <p id="sNote" style="margin-top:10px"></p>
+  </div>
+  <div class="quiz" data-quiz="intro"></div>
+</section>
+
+<section class="unit" id="kmeans">
+  <div class="unit-head"><span class="num">2</span><h2>k-means</h2></div>
+  <div class="grid2">
+    <div class="video" data-video="kmeans"></div>
+    <div>
+      <ul class="key">
+        <li>Choose k, place k centroids (k-means++), then repeat: assign each point to its nearest centroid, move each centroid to the mean of its points.</li>
+        <li>It minimises inertia (within-cluster sum of squared distances).</li>
+        <li>Fast and simple, but needs k, assumes round clusters, and is pulled by outliers.</li>
+        <li>Use n_init (several starts) and random_state for stable results.</li>
+      </ul>
+      <p class="hint">In the explorer: choose k-means and press "One k-means step" a few times to watch centroids move. Then try "Two moons": k-means cuts each moon in half.</p>
+    </div>
+  </div>
+  <div class="quiz" data-quiz="kmeans"></div>
+</section>
+
+<section class="unit" id="hier">
+  <div class="unit-head"><span class="num">3</span><h2>Hierarchical clustering</h2></div>
+  <div class="grid2">
+    <div class="video" data-video="hier"></div>
+    <div>
+      <ul class="key">
+        <li>Agglomerative: start with every point alone, repeatedly merge the two closest clusters.</li>
+        <li>The dendrogram records each merge; its height is the merge distance.</li>
+        <li>Linkage: single (closest pair), complete (farthest pair), average, Ward (smallest SSE increase).</li>
+        <li>Cut the tree at a height to get clusters. Slow for more than about 10,000 points.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="demo">
+    <h3>Try it: build and cut a dendrogram</h3>
+    <p>Edit the values, choose a linkage, then move the cut line.</p>
+    <input class="txt" id="hIn" type="text" value="2, 3, 7, 8, 15" aria-label="Values to cluster, separated by commas">
+    <div class="seg" id="lSeg" role="group" aria-label="Linkage" style="margin:12px 0"><button data-l="single" aria-pressed="true">Single</button><button data-l="complete" aria-pressed="false">Complete</button><button data-l="average" aria-pressed="false">Average</button></div>
+    <label class="ctl">Cut height <span class="val" id="cutVal">2.5</span><input type="range" id="cut" min="0" max="15" step="0.1" value="2.5"></label>
+    <svg id="dSvg" viewBox="0 0 640 300" width="100%" role="img" aria-label="Dendrogram of the values with a cut line"></svg>
+    <p id="hOut"></p>
+  </div>
+  <div class="quiz" data-quiz="hier"></div>
+</section>
+
+<section class="unit" id="dbscan">
+  <div class="unit-head"><span class="num">4</span><h2>DBSCAN</h2></div>
+  <div class="grid2">
+    <div class="video" data-video="dbscan"></div>
+    <div>
+      <ul class="key">
+        <li>A cluster is a dense crowd. Settings: radius eps and minimum points minPts.</li>
+        <li>Core point: at least minPts points within eps (itself included). Border: near a core. Noise: neither (label −1).</li>
+        <li>No need to choose k; finds any shape; marks outliers.</li>
+        <li>Sensitive to eps; struggles when clusters have very different densities.</li>
+      </ul>
+      <p class="hint">In the explorer: choose DBSCAN, "Two moons" and "Add noise". DBSCAN finds both moons and greys out the noise.</p>
+    </div>
+  </div>
+  <div class="demo">
+    <h3>Try it: core, border and noise</h3>
+    <p>The slide's worked example. Change eps and minPts.</p>
+    <input class="txt" id="dbIn" type="text" value="1, 2, 3, 8, 9, 10, 20" aria-label="Values for DBSCAN, separated by commas">
+    <label class="ctl" style="margin-top:12px">eps <span class="val" id="dbEVal">1.5</span><input type="range" id="dbE" min="0.5" max="8" step="0.5" value="1.5"></label>
+    <label class="ctl">minPts <span class="val" id="dbMVal">3</span><input type="range" id="dbM" min="2" max="5" value="3"></label>
+    <div class="tablewrap"><table class="cmp" id="dbTbl"></table></div>
+    <p id="dbOut"></p>
+  </div>
+  <div class="quiz" data-quiz="dbscan"></div>
+</section>
+
+<section class="unit" id="gmm">
+  <div class="unit-head"><span class="num">5</span><h2>Gaussian mixture models</h2></div>
+  <div class="grid2">
+    <div class="video" data-video="gmm"></div>
+    <div>
+      <ul class="key">
+        <li>The data is a mix of k bell-shaped (Gaussian) clouds, each with its own centre, shape and size.</li>
+        <li>Fitted with Expectation–Maximisation: E-step (probabilities), M-step (update the clouds).</li>
+        <li>Soft assignment: each point gets a probability for each cluster.</li>
+        <li>Choose k with BIC: lower is better.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="demo">
+    <h3>Try it: soft assignment</h3>
+    <p>Heights of two groups. Group 1 has mean 160 cm, group 2 has mean 175 cm. Move the person and change the spread.</p>
+    <label class="ctl">Person's height (cm) <span class="val" id="gxVal">168</span><input type="range" id="gx" min="145" max="190" value="168"></label>
+    <label class="ctl">Spread of each group (standard deviation, cm) <span class="val" id="gsVal">6</span><input type="range" id="gs" min="2" max="12" value="6"></label>
+    <svg id="gSvg" viewBox="0 0 640 200" width="100%" role="img" aria-label="Two bell curves and the person's height marked on the axis"></svg>
+    <div id="gBars"></div>
+    <p id="gOut"></p>
+  </div>
+  <div class="quiz" data-quiz="gmm"></div>
+</section>
+
+<section class="unit" id="pca">
+  <div class="unit-head"><span class="num">6</span><h2>Dimensionality reduction and PCA</h2></div>
+  <div class="grid2">
+    <div class="video" data-video="pca"></div>
+    <div>
+      <ul class="key">
+        <li>Why reduce: to visualise, to remove redundancy and noise, to train faster, and to fight the curse of dimensionality.</li>
+        <li>PCA finds new axes: PC1 follows the most variation, PC2 the most of what is left, at a right angle.</li>
+        <li>The explained variance ratio shows how much each component keeps. Keep about 90–95%.</li>
+        <li>Standardise first. PCA is linear and can transform new data.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="demo">
+    <h3>Try it: how much does PC1 keep?</h3>
+    <p>Change how strongly the two features are related, and tilt the cloud.</p>
+    <label class="ctl">Relationship between the features <span class="val" id="prVal">0.80</span><input type="range" id="pr" min="0" max="0.98" step="0.02" value="0.8"></label>
+    <label class="ctl">Tilt <span class="val" id="ptVal">35°</span><input type="range" id="pt" min="0" max="90" value="35"></label>
+    <svg id="pSvg" viewBox="0 0 480 360" width="100%" role="img" aria-label="Point cloud with PC1 and PC2 arrows"></svg>
+    <div class="scores" style="grid-template-columns:repeat(2,1fr)">
+      <div class="score"><b id="pc1">–</b><small>Explained by PC1</small></div>
+      <div class="score"><b id="pc2">–</b><small>Explained by PC2</small></div>
+    </div>
+    <p id="pNote" style="margin-top:10px"></p>
+  </div>
+  <div class="quiz" data-quiz="pca"></div>
+</section>
+
+<section class="unit" id="tsne">
+  <div class="unit-head"><span class="num">7</span><h2>t-SNE</h2></div>
+  <div class="grid2">
+    <div class="video" data-video="tsne"></div>
+    <div>
+      <ul class="key">
+        <li>Non-linear: places points in 2D so that neighbours in high dimensions stay neighbours.</li>
+        <li>Perplexity (about 5–50) sets roughly how many neighbours each point considers.</li>
+        <li>Excellent for seeing clusters in embeddings, images and text features.</li>
+        <li>Cluster sizes and gaps mean little; results change with seed; no transform for new data.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="demo">
+    <h3>Try it: reading a t-SNE plot correctly</h3>
+    <p>A classmate shows a t-SNE plot of BERT features for three classes. Which statements can they safely make?</p>
+    <div class="tf" id="tfBox"></div>
+  </div>
+  <div class="quiz" data-quiz="tsne"></div>
+</section>
+
+<section class="unit" id="eval">
+  <div class="unit-head"><span class="num">8</span><h2>Choosing k and evaluating clusters</h2></div>
+  <div class="grid2">
+    <div class="video" data-video="eval"></div>
+    <div>
+      <ul class="key">
+        <li>Elbow: inertia always falls as k grows; pick the k after which gains become small.</li>
+        <li>Silhouette s = (b − a) / max(a, b): +1 good, 0 on the border, −1 wrong cluster. Pick the k with the highest average.</li>
+        <li>Internal measures need no labels (inertia, silhouette, Davies–Bouldin). External measures (ARI, NMI) need true labels.</li>
+        <li>When measures disagree, decide with domain knowledge and the purpose.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="demo">
+    <h3>Try it: elbow and silhouette on the explorer data</h3>
+    <p>This runs k-means for k = 2 to 8 on the data currently in the explorer. Change the data shape above, then press the button.</p>
+    <p><button class="btn" id="evB">Compute for k = 2 to 8</button></p>
+    <div class="cards" style="margin-top:8px">
+      <div><p style="font-weight:600;margin:0 0 6px">Inertia (elbow)</p><svg id="elSvg" viewBox="0 0 300 180" width="100%" role="img" aria-label="Inertia for k equals 2 to 8"></svg></div>
+      <div><p style="font-weight:600;margin:0 0 6px">Silhouette</p><svg id="siSvg" viewBox="0 0 300 180" width="100%" role="img" aria-label="Silhouette for k equals 2 to 8"></svg></div>
+    </div>
+    <p id="evOut"></p>
+  </div>
+  <div class="quiz" data-quiz="eval"></div>
+</section>
+
+<section class="unit" id="practice">
+  <div class="unit-head"><span class="num">9</span><h2>Practise in the lab and reflect</h2></div>
+  <p>In the Week 9 lab you cluster real data with k-means, hierarchical clustering, DBSCAN and GMM, choose k with the elbow and silhouette, and visualise the results with PCA and t-SNE. A CPU runtime in Google Colab is enough.</p>
+  <p style="display:flex;gap:12px;flex-wrap:wrap">
+    <a class="btn" id="labLink" href="#">Open Google Colab</a>
+    <a class="btn ghost" id="sheetLink" href="#">Download the lab sheet</a>
+  </p>
+  <h3>Reflection (stays on this device)</h3>
+  <p>Which clustering method would suit data from your Group Project or your workplace, and why? How would you decide on the number of clusters?</p>
+  <textarea id="reflect" aria-label="Your reflection"></textarea>
+</section>
+
+<section class="unit" id="ufuture">
+  <div class="unit-head"><span class="num">10</span><h2>Discuss in i-Discuss (UFuture)</h2></div>
+  <p>Post your answers to the lab activities in the Week 9 topic of i-Discuss on UFuture, together with your reflection.</p>
+</section>
+
+<footer>CSC738 Advanced Machine Learning. Self-study material for Week 9: Unsupervised Learning I (ML Methods): clustering, dimensionality reduction and evaluation.</footer>
+</div>
+
+<script>
+/* ===================== LECTURER: EDIT THESE LINKS ===================== */
+const CONFIG = {
+  // Paste YouTube links, or leave "" to show a placeholder.
+  videos: { intro:"", kmeans:"", hier:"", dbscan:"", gmm:"", pca:"", tsne:"", eval:"" },
+  // Slides: a PDF in the same repository (e.g. "week9_slides.pdf") or a Google Slides link.
+  slidesUrl: "",
+  labUrl: "",      // Google Colab link to the Week 9 notebook
+  sheetUrl: ""     // e.g. "week9_lab.docx" uploaded to the same repository
+};
+/* ===================================================================== */
+
+const $ = s => document.querySelector(s);
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+const f2 = v => (Math.round(v*100)/100).toFixed(2);
+function seg(sel, cb){ document.querySelectorAll(sel+" button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(sel+" button").forEach(x => x.setAttribute("aria-pressed", x === b)); cb(b); })); }
+const nums = s => (s.match(/-?\d+(\.\d+)?/g) || []).map(Number).slice(0, 12);
+const COLS = ["#6B6DC9","#D9822B","#2FA38C","#C9A227","#B05A9E","#5E8FC9","#8C6D3F","#4FA3B8"];
+
+function ytEmbed(url){ const m = url.match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/); return m ? "https://www.youtube-nocookie.com/embed/" + m[1] : null; }
+document.querySelectorAll(".video").forEach(el => {
+  const url = CONFIG.videos[el.dataset.video] || "", src = url && ytEmbed(url);
+  if (src) el.innerHTML = `<iframe src="${src}" title="Video: ${el.closest("section").querySelector("h2").textContent}" allowfullscreen loading="lazy"></iframe>`;
+  else el.textContent = "Video link will be added by your lecturer.";
+});
+for (const [id, url] of [["#labLink", CONFIG.labUrl], ["#sheetLink", CONFIG.sheetUrl]]) {
+  const a = $(id); if (!a) continue;
+  if (url) { a.href = url; a.target = "_blank"; a.rel = "noopener"; }
+  else { a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); a.style.opacity = .5; a.title = "Link will be added by your lecturer"; }
+}
+(function(){
+  const url = CONFIG.slidesUrl.trim(), box = $("#slideBox"), link = $("#slideLink");
+  if (!url){ box.textContent = "Slides will be added by your lecturer."; return; }
+  let src = url; const isPdf = /\.pdf($|[?#])/i.test(url);
+  const g = url.match(/docs\.google\.com\/presentation\/d\/(?:e\/)?([\w-]+)/);
+  if (g) src = url.includes("/d/e/") ? url.replace(/\/pub.*$/, "/embed?start=false&loop=false") : `https://docs.google.com/presentation/d/${g[1]}/embed?start=false&loop=false`;
+  if (isPdf) box.classList.add("pdf");
+  box.innerHTML = `<iframe src="${src}" title="Week 9 lecture slides" loading="lazy" allowfullscreen></iframe>`;
+  link.innerHTML = `<a href="${url}" target="_blank" rel="noopener">Open the slides in a new tab</a>${isPdf ? " (best on phones)" : ""}`;
+})();
+
+/* ---------- Checklist ---------- */
+const KEY = "csc738w9";
+const STEPS = ["Play with the clustering explorer (15 min)","Skim the lecture slides (40 min)","1 Similarity: video, demo, check (15 min)","2 k-means: video, explorer, check (20 min)","3 Hierarchical: video, demo, check (20 min)","4 DBSCAN: video, demo, check (20 min)","5 GMM: video, demo, check (15 min)","6 PCA: video, demo, check (20 min)","7 t-SNE: video, demo, check (15 min)","8 Choosing k: video, demo, check (20 min)","Week 9 lab in Colab (60–90 min)","Post in i-Discuss with your reflection (10 min)"];
+const ol = $("#checklist");
+STEPS.forEach((s, i) => {
+  const li = document.createElement("li");
+  li.innerHTML = `<label><input type="checkbox" ${store.get(KEY+"-done", []).includes(i) ? "checked" : ""}><span>${s}</span></label>`;
+  li.querySelector("input").addEventListener("change", e => {
+    const set = new Set(store.get(KEY+"-done", [])); e.target.checked ? set.add(i) : set.delete(i);
+    store.set(KEY+"-done", [...set]); updateBar();
+  });
+  ol.appendChild(li);
+});
+function updateBar(){ const n = store.get(KEY+"-done", []).length; $("#barFill").style.width = (100*n/STEPS.length)+"%"; $("#progText").textContent = `${n} of ${STEPS.length} steps done`; }
+updateBar();
+const ta = $("#reflect"); ta.value = store.get(KEY+"-reflect", ""); ta.addEventListener("input", () => store.set(KEY+"-reflect", ta.value));
+
+/* ---------- Data generators ---------- */
+let seed = 7;
+const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+const gauss = () => { let u = 0, v = 0; while (!u) u = rnd(); while (!v) v = rnd(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); };
+function makeData(kind, noise){
+  const P = [];
+  if (kind === "blobs"){ [[.28,.3],[.72,.35],[.5,.75]].forEach(c => { for (let i = 0; i < 50; i++) P.push([c[0]+gauss()*.06, c[1]+gauss()*.06]); }); }
+  else if (kind === "uneven"){ [[.3,.32,.04,70],[.72,.3,.1,40],[.5,.78,.025,30]].forEach(c => { for (let i = 0; i < c[3]; i++) P.push([c[0]+gauss()*c[2], c[1]+gauss()*c[2]]); }); }
+  else if (kind === "moons"){ for (let i = 0; i < 75; i++){ const t = Math.PI*rnd(); P.push([.38+.22*Math.cos(t)+gauss()*.018, .58-.22*Math.sin(t)+gauss()*.018]); }
+    for (let i = 0; i < 75; i++){ const t = Math.PI*rnd(); P.push([.6-.22*Math.cos(t)+gauss()*.018, .42+.22*Math.sin(t)+gauss()*.018]); } }
+  else { for (let i = 0; i < 70; i++){ const t = 2*Math.PI*rnd(); P.push([.5+.12*Math.cos(t)+gauss()*.012, .5+.12*Math.sin(t)+gauss()*.012]); }
+    for (let i = 0; i < 200; i++){ const t = 2*Math.PI*rnd(); P.push([.5+.32*Math.cos(t)+gauss()*.012, .5+.32*Math.sin(t)+gauss()*.012]); } }
+  if (noise) for (let i = 0; i < 20; i++) P.push([.05+.9*rnd(), .05+.9*rnd()]);
+  return P;
+}
+const d2 = (a, b) => (a[0]-b[0])**2 + (a[1]-b[1])**2;
+
+/* ---------- Clustering algorithms ---------- */
+function kmInit(P, k){ const C = [P[Math.floor(rnd()*P.length)].slice()];
+  while (C.length < k){ const D = P.map(p => Math.min(...C.map(c => d2(p, c)))), s = D.reduce((a,b) => a+b, 0); let r = rnd()*s, i = 0; while (r > D[i] && i < P.length-1){ r -= D[i]; i++; } C.push(P[i].slice()); }
+  return C; }
+function kmAssign(P, C){ return P.map(p => { let b = 0, bd = Infinity; C.forEach((c, j) => { const d = d2(p, c); if (d < bd){ bd = d; b = j; } }); return b; }); }
+function kmUpdate(P, L, k, C){ return Array.from({length:k}, (_, j) => { const m = P.filter((p, i) => L[i] === j); return m.length ? [m.reduce((s,p)=>s+p[0],0)/m.length, m.reduce((s,p)=>s+p[1],0)/m.length] : C[j]; }); }
+function kmFull(P, k, starts = 5){ let best = null;
+  for (let s = 0; s < starts; s++){ let C = kmInit(P, k), L = kmAssign(P, C);
+    for (let it = 0; it < 100; it++){ const N = kmUpdate(P, L, k, C), L2 = kmAssign(P, N); C = N; if (L2.every((v, i) => v === L[i])){ L = L2; break; } L = L2; }
+    const inert = P.reduce((s, p, i) => s + d2(p, C[L[i]]), 0); if (!best || inert < best.inert) best = { C, L, inert }; }
+  return best; }
+function dbscan(P, eps, mp){ const e2 = eps*eps, n = P.length, L = new Array(n).fill(undefined), nb = P.map(p => P.map((q, j) => d2(p, q) <= e2 ? j : -1).filter(j => j >= 0));
+  let c = 0; for (let i = 0; i < n; i++){ if (L[i] !== undefined) continue; if (nb[i].length < mp){ L[i] = -1; continue; }
+    L[i] = c; const Q = [...nb[i]]; while (Q.length){ const j = Q.shift(); if (L[j] === -1) L[j] = c; if (L[j] !== undefined) continue; L[j] = c; if (nb[j].length >= mp) Q.push(...nb[j]); } c++; }
+  return { L, n: c }; }
+function silhouette(P, L, dist = (a, b) => Math.sqrt(d2(a, b))){
+  const ids = [...new Set(L.filter(v => v >= 0))]; if (ids.length < 2) return null;
+  let s = 0, cnt = 0;
+  P.forEach((p, i) => { if (L[i] < 0) return; const sums = {}, ns = {};
+    P.forEach((q, j) => { if (i === j || L[j] < 0) return; sums[L[j]] = (sums[L[j]]||0) + dist(p, q); ns[L[j]] = (ns[L[j]]||0) + 1; });
+    if (!ns[L[i]]){ cnt++; return; }
+    const a = sums[L[i]]/ns[L[i]], b = Math.min(...ids.filter(c => c !== L[i] && ns[c]).map(c => sums[c]/ns[c]));
+    s += (b - a)/Math.max(a, b); cnt++; });
+  return s/cnt; }
+
+/* ---------- Explorer ---------- */
+const E = { kind:"blobs", noise:false, method:"km", k:3, eps:.08, mp:5, P:[], C:null, L:null, done:false };
+function newData(){ E.P = makeData(E.kind, E.noise); resetKM(); }
+function resetKM(){ E.C = kmInit(E.P, E.k); E.L = kmAssign(E.P, E.C); E.done = false; if (E.method === "db") runDB(); draw(); }
+function runDB(){ const r = dbscan(E.P, E.eps, E.mp); E.L = r.L; E.nDB = r.n; }
+function kmStep(){ const N = kmUpdate(E.P, E.L, E.k, E.C), L2 = kmAssign(E.P, N); E.done = L2.every((v, i) => v === E.L[i]); E.C = N; E.L = L2; draw(); }
+function draw(){
+  const S = 480, M = css("--muted"), L = css("--line");
+  let s = `<rect x="0" y="0" width="${S}" height="${S}" fill="none" stroke="${L}"/>`;
+  E.P.forEach((p, i) => { const x = p[0]*S, y = (1-p[1])*S, l = E.L[i];
+    s += l < 0 ? `<path d="M${x-4} ${y-4}L${x+4} ${y+4}M${x+4} ${y-4}L${x-4} ${y+4}" stroke="${M}" stroke-width="1.6"/>` : `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5" fill="${COLS[l % COLS.length]}"/>`; });
+  if (E.method === "km") E.C.forEach((c, j) => { const x = c[0]*S, y = (1-c[1])*S;
+    s += `<path d="M${x-11} ${y}H${x+11}M${x} ${y-11}V${y+11}" stroke="${css("--ink")}" stroke-width="6"/><path d="M${x-9} ${y}H${x+9}M${x} ${y-9}V${y+9}" stroke="${COLS[j % COLS.length]}" stroke-width="3"/>`; });
+  $("#clSvg").innerHTML = s;
+  const sil = silhouette(E.P, E.L);
+  $("#silOut").textContent = sil === null ? "n/a" : sil.toFixed(2);
+  if (E.method === "km"){ $("#cntOut").textContent = E.k; $("#cntLbl").textContent = E.done ? "Clusters (converged)" : "Clusters (in progress)"; }
+  else { const nz = E.L.filter(v => v < 0).length; $("#cntOut").textContent = `${E.nDB} + ${nz} noise`; $("#cntLbl").textContent = "Clusters found"; }
+  hint();
+}
+function hint(){
+  const h = { km:{ blobs:"Round, similar blobs: the ideal case for k-means. Try k = 2 or 4 and watch the silhouette fall.", moons:"k-means cuts each moon with a straight border, because it only makes round clusters. Switch to DBSCAN.", rings:"Rings defeat k-means completely: one centre cannot describe a ring. DBSCAN can separate them.", uneven:"The wide cluster on the right pulls the border towards it, so some of its points are given to a neighbour." },
+    db:{ blobs:"DBSCAN finds the three blobs without being told k. Lower eps and points at the edges turn into noise.", moons:"DBSCAN follows the curve of each moon. If they merge into one, lower eps.", rings:"DBSCAN separates the inner and outer ring. Note the silhouette can be low even though the result is right: silhouette prefers round clusters.", uneven:"One eps cannot fit both the tight and the wide cluster: lower eps and the wide one breaks into noise." } };
+  $("#hint").textContent = h[E.method][E.kind] + (E.noise && E.method === "km" ? " With noise added, k-means must put every noise point into a cluster." : "");
+}
+const EPS = { blobs:.08, moons:.055, rings:.07, uneven:.07 };
+seg("#dSeg", b => { E.kind = b.dataset.d; seed = 7; E.eps = EPS[E.kind]; $("#eps").value = E.eps; $("#eVal").textContent = E.eps.toFixed(3); newData(); });
+seg("#mSeg", b => { E.method = b.dataset.m; const km = E.method === "km";
+  $("#kCtl").hidden = !km; $("#eCtl").hidden = km; $("#pCtl").hidden = km; $("#stepB").disabled = !km; $("#runB").disabled = !km;
+  if (km){ resetKM(); } else { runDB(); draw(); } });
+$("#noise").addEventListener("change", e => { E.noise = e.target.checked; seed = 7; newData(); });
+$("#k").addEventListener("input", e => { E.k = +e.target.value; $("#kVal").textContent = E.k; resetKM(); });
+$("#eps").addEventListener("input", e => { E.eps = +e.target.value; $("#eVal").textContent = E.eps.toFixed(3); runDB(); draw(); });
+$("#mp").addEventListener("input", e => { E.mp = +e.target.value; $("#pVal").textContent = E.mp; runDB(); draw(); });
+$("#stepB").addEventListener("click", kmStep);
+$("#runB").addEventListener("click", () => { const r = kmFull(E.P, E.k); E.C = r.C; E.L = r.L; E.done = true; draw(); });
+$("#newB").addEventListener("click", newData);
+newData();
+
+/* ---------- 1. Scaling ---------- */
+function scaling(){
+  const aI = +$("#aI").value, bI = +$("#bI").value, aA = +$("#aA").value, bA = +$("#bA").value, st = $("#std").checked;
+  $("#aIVal").textContent = aI.toLocaleString(); $("#bIVal").textContent = bI.toLocaleString(); $("#aAVal").textContent = aA; $("#bAVal").textContent = bA;
+  const di = st ? (aI - bI)/1500 : aI - bI, da = st ? (aA - bA)/12 : aA - bA, d = Math.hypot(di, da), share = d ? di*di/(d*d) : 0;
+  $("#dOut").textContent = d.toFixed(st ? 2 : 1); $("#shOut").textContent = Math.round(share*100) + "%";
+  $("#sNote").textContent = st ? `After standardising, income differs by ${Math.abs(di).toFixed(2)} and age by ${Math.abs(da).toFixed(2)} standard deviations, so both count fairly.` :
+    `Unscaled, income differs by ${Math.abs(aI-bI)} and age by ${Math.abs(aA-bA)}. Income dominates only because ringgit values are bigger numbers than years.`;
+}
+["#aI","#bI","#aA","#bA","#std"].forEach(s => $(s).addEventListener("input", scaling)); scaling();
+
+/* ---------- 3. Dendrogram ---------- */
+let link = "single";
+function agglom(x){
+  let cl = x.map((v, i) => ({ id:i, pts:[i], h:0, kids:null })); const merges = [];
+  const cd = (A, B) => { const ds = []; A.pts.forEach(i => B.pts.forEach(j => ds.push(Math.abs(x[i]-x[j]))));
+    return link === "single" ? Math.min(...ds) : link === "complete" ? Math.max(...ds) : ds.reduce((a,b)=>a+b,0)/ds.length; };
+  while (cl.length > 1){ let bi = 0, bj = 1, bd = Infinity;
+    for (let i = 0; i < cl.length; i++) for (let j = i+1; j < cl.length; j++){ const d = cd(cl[i], cl[j]); if (d < bd - 1e-12){ bd = d; bi = i; bj = j; } }
+    const N = { pts:[...cl[bi].pts, ...cl[bj].pts], h:bd, kids:[cl[bi], cl[bj]] }; merges.push(bd);
+    cl = cl.filter((_, k) => k !== bi && k !== bj); cl.push(N); }
+  return cl[0];
+}
+function dendro(){
+  const x = nums($("#hIn").value); if (x.length < 2){ $("#dSvg").innerHTML = ""; $("#hOut").textContent = "Enter at least two numbers."; return; }
+  const root = agglom(x), H = root.h || 1, cut = +$("#cut").value; $("#cut").max = Math.ceil(H*1.1*10)/10; $("#cutVal").textContent = cut.toFixed(1);
+  const order = []; (function walk(n){ if (!n.kids) order.push(n.pts[0]); else { walk(n.kids[0]); walk(n.kids[1]); } })(root);
+  const W = 640, top = 20, bot = 250, xs = {}; order.forEach((i, k) => xs[i] = 60 + k*(W-100)/Math.max(1, order.length-1));
+  const yOf = h => bot - (h/H)*(bot-top); const B = css("--brand"), O = css("--classB"), M = css("--muted"), I = css("--ink");
+  let s = "";
+  (function draw(n){ if (!n.kids) return { x:xs[n.pts[0]], y:bot }; const a = draw(n.kids[0]), b = draw(n.kids[1]), y = yOf(n.h);
+    s += `<path d="M${a.x} ${a.y}V${y}H${b.x}V${b.y}" stroke="${B}" stroke-width="3" fill="none"/>`; return { x:(a.x+b.x)/2, y }; })(root);
+  const cy = yOf(Math.min(cut, H*1.1));
+  s += `<line x1="30" x2="${W-10}" y1="${cy}" y2="${cy}" stroke="${O}" stroke-width="2.5" stroke-dasharray="8 6"/>`;
+  // clusters at cut
+  const groups = []; (function grp(n){ if (n.h <= cut || !n.kids) groups.push(n.pts); else { grp(n.kids[0]); grp(n.kids[1]); } })(root);
+  groups.sort((g, h) => Math.min(...g.map(i => x[i])) - Math.min(...h.map(i => x[i]))); const gOf = {}; groups.forEach((g, k) => g.forEach(i => gOf[i] = k));
+  order.forEach(i => { s += `<circle cx="${xs[i]}" cy="${bot}" r="7" fill="${COLS[gOf[i] % COLS.length]}"/><text x="${xs[i]}" y="${bot+28}" font-size="15" text-anchor="middle" fill="${I}">${x[i]}</text>`; });
+  s += `<text x="8" y="${top+4}" font-size="12" fill="${M}">${H.toFixed(1)}</text><text x="8" y="${bot+4}" font-size="12" fill="${M}">0</text>`;
+  $("#dSvg").innerHTML = s;
+  const lab = x.map((_, i) => gOf[i]), sil = silhouette(x.map(v => [v, 0]), lab);
+  $("#hOut").innerHTML = `Cut at ${cut.toFixed(1)} gives <b>${groups.length} cluster${groups.length > 1 ? "s" : ""}</b>: ${groups.map(g => "{" + g.map(i => x[i]).sort((a,b)=>a-b).join(", ") + "}").join(", ")}. Silhouette: <b>${sil === null ? "n/a (needs 2 to n−1 clusters)" : sil.toFixed(2)}</b>.`;
+}
+seg("#lSeg", b => { link = b.dataset.l; dendro(); });
+$("#hIn").addEventListener("input", dendro); $("#cut").addEventListener("input", dendro); dendro();
+
+/* ---------- 4. DBSCAN 1D ---------- */
+function db1(){
+  const x = nums($("#dbIn").value), e = +$("#dbE").value, m = +$("#dbM").value; $("#dbEVal").textContent = e; $("#dbMVal").textContent = m;
+  const nb = x.map(v => x.map((w, j) => Math.abs(v - w) <= e + 1e-9 ? j : -1).filter(j => j >= 0)), core = nb.map(n => n.length >= m);
+  const r = dbscan(x.map(v => [v, 0]), e, m);
+  const type = x.map((_, i) => core[i] ? "Core" : r.L[i] >= 0 ? "Border" : "Noise");
+  $("#dbTbl").innerHTML = `<tr><th>Value</th><th>Neighbours within eps</th><th>Count</th><th>Type</th><th>Cluster</th></tr>` +
+    x.map((v, i) => `<tr><td>${v}</td><td>{${nb[i].map(j => x[j]).join(", ")}}</td><td>${nb[i].length}</td><td>${type[i]}</td><td>${r.L[i] < 0 ? "−1 (noise)" : r.L[i] + 1}</td></tr>`).join("");
+  $("#dbOut").innerHTML = `<b>${r.n} cluster${r.n === 1 ? "" : "s"}</b> and <b>${r.L.filter(v => v < 0).length} noise point(s)</b>. DBSCAN decided the number of clusters itself.`;
+}
+["#dbIn","#dbE","#dbM"].forEach(s => $(s).addEventListener("input", db1)); db1();
+
+/* ---------- 5. GMM soft assignment ---------- */
+function gmm(){
+  const x = +$("#gx").value, sd = +$("#gs").value; $("#gxVal").textContent = x; $("#gsVal").textContent = sd;
+  const pdf = (v, m) => Math.exp(-((v-m)**2)/(2*sd*sd)); const p1 = pdf(x, 160), p2 = pdf(x, 175), r1 = p1/(p1+p2 || 1e-12), r2 = 1 - r1;
+  const X = v => 20 + (v-140)*(600/55), A = css("--classA"), B = css("--classB"), I = css("--ink"), M = css("--muted");
+  let c1 = "", c2 = ""; for (let v = 140; v <= 195; v += .5){ c1 += (v === 140 ? "M" : "L") + X(v).toFixed(1) + "," + (170 - 140*pdf(v,160)).toFixed(1); c2 += (v === 140 ? "M" : "L") + X(v).toFixed(1) + "," + (170 - 140*pdf(v,175)).toFixed(1); }
+  $("#gSvg").innerHTML = `<line x1="20" x2="620" y1="170" y2="170" stroke="${M}"/><path d="${c1}" fill="none" stroke="${A}" stroke-width="3"/><path d="${c2}" fill="none" stroke="${B}" stroke-width="3"/>
+    <line x1="${X(x)}" x2="${X(x)}" y1="20" y2="170" stroke="${I}" stroke-width="2" stroke-dasharray="5 4"/>
+    ${[145,150,155,160,165,170,175,180,185,190].map(v => `<text x="${X(v)}" y="190" font-size="12" text-anchor="middle" fill="${M}">${v}</text>`).join("")}`;
+  $("#gBars").innerHTML = [["Group 1 (160)", r1, A], ["Group 2 (175)", r2, B]].map(([n, r, c]) => `<div class="wbar"><span>${n}</span><span style="background:var(--brand-soft);border-radius:6px"><i style="width:${(r*100).toFixed(1)}%;background:${c}"></i></span><b>${Math.round(r*100)}%</b></div>`).join("");
+  $("#gOut").textContent = Math.max(r1, r2) > .9 ? `k-means and GMM would agree here: the person clearly belongs to group ${r1 > r2 ? 1 : 2}.` :
+    `This person is uncertain: k-means would force one group, but a GMM reports ${Math.round(r1*100)}% / ${Math.round(r2*100)}%. Wider spread makes more people uncertain.`;
+}
+$("#gx").addEventListener("input", gmm); $("#gs").addEventListener("input", gmm); gmm();
+
+/* ---------- 6. PCA ---------- */
+const PZ = Array.from({length:120}, () => [gauss(), gauss()]);
+function pca(){
+  const r = +$("#pr").value, t = +$("#pt").value*Math.PI/180; $("#prVal").textContent = r.toFixed(2); $("#ptVal").textContent = Math.round(t*180/Math.PI) + "°";
+  const sx = Math.sqrt(1 + r), sy = Math.sqrt(1 - r);
+  const P = PZ.map(([a, b]) => { const u = a*sx, v = b*sy; return [u*Math.cos(t) - v*Math.sin(t), u*Math.sin(t) + v*Math.cos(t)]; });
+  const mx = P.reduce((s,p)=>s+p[0],0)/P.length, my = P.reduce((s,p)=>s+p[1],0)/P.length;
+  let a = 0, b = 0, c = 0; P.forEach(p => { const dx = p[0]-mx, dy = p[1]-my; a += dx*dx; b += dx*dy; c += dy*dy; });
+  const tr = a + c, det = a*c - b*b, l1 = tr/2 + Math.sqrt(tr*tr/4 - det), l2 = tr - l1;
+  const ang = Math.atan2(l1 - a, b || 1e-9), v1 = [Math.cos(ang), Math.sin(ang)], v2 = [-v1[1], v1[0]];
+  const S = 360, cx = 240, cy = 180, sc = 52, A = css("--classA"), B = css("--classB"), D = css("--line");
+  let s = `<line x1="0" x2="480" y1="${cy}" y2="${cy}" stroke="${D}"/><line x1="${cx}" x2="${cx}" y1="0" y2="${S}" stroke="${D}"/>`;
+  P.forEach(p => s += `<circle cx="${(cx + (p[0]-mx)*sc).toFixed(1)}" cy="${(cy - (p[1]-my)*sc).toFixed(1)}" r="3.5" fill="${A}" opacity=".45"/>`);
+  const arrow = (v, len, col, lbl) => { const x2 = cx + v[0]*len, y2 = cy - v[1]*len; return `<line x1="${cx}" y1="${cy}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="4"/><circle cx="${x2}" cy="${y2}" r="5" fill="${col}"/><text x="${x2 + v[0]*16}" y="${y2 - v[1]*16 + 5}" font-size="15" font-weight="700" text-anchor="middle" fill="${col}">${lbl}</text>`; };
+  s += arrow(v1, 2*Math.sqrt(l1/P.length)*sc, css("--ink"), "PC1") + arrow(v2, Math.max(14, 2*Math.sqrt(l2/P.length)*sc), B, "PC2");
+  $("#pSvg").innerHTML = s;
+  const e1 = l1/tr, e2 = l2/tr; $("#pc1").textContent = Math.round(e1*100) + "%"; $("#pc2").textContent = Math.round(e2*100) + "%";
+  $("#pNote").textContent = e1 > .9 ? "PC1 alone keeps over 90%: one number per point would describe this data well." : e1 < .6 ? "The features are only weakly related, so PC1 keeps little more than half. Reducing to one dimension would lose a lot." : "PC1 keeps most of the information, but PC2 still matters.";
+  $("#pNote").textContent += " Notice that tilting the cloud does not change the percentages: PCA simply finds the new direction.";
+}
+$("#pr").addEventListener("input", pca); $("#pt").addEventListener("input", pca); pca();
+
+/* ---------- 7. t-SNE statements ---------- */
+const TF = [["\"The three classes form separate groups, so the features separate them well.\"", true, "Safe: t-SNE preserves neighbourhoods, so clear separate groups are meaningful (check with another seed)."],
+  ["\"Class A's cluster is twice as big, so class A is twice as varied.\"", false, "Not safe: t-SNE expands dense clusters and shrinks sparse ones. Sizes mean little."],
+  ["\"Class B is far from class C, so B and C are the most different.\"", false, "Not safe: distances between clusters in t-SNE are not reliable."],
+  ["\"We will use the 2D t-SNE coordinates as features for our test set.\"", false, "Not possible: t-SNE has no transform for new data. Use PCA for features."],
+  ["\"A few class-A points sit inside class B's group: the model may confuse those examples.\"", true, "Reasonable: local neighbourhoods are what t-SNE keeps. Check those examples by hand."]];
+$("#tfBox").innerHTML = TF.map(([s], i) => `<div class="q"><p class="stem">${s}</p><div class="opts"><button type="button" data-i="${i}" data-v="1">Safe to say</button><button type="button" data-i="${i}" data-v="0">Not safe</button></div><p class="fb" aria-live="polite"></p></div>`).join("");
+$("#tfBox").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+  const [, ans, why] = TF[+b.dataset.i], right = (b.dataset.v === "1") === ans, q = b.closest(".q"), fb = q.querySelector(".fb");
+  q.querySelectorAll("button").forEach(x => x.classList.remove("right","wrong")); b.classList.add(right ? "right" : "wrong");
+  fb.className = "fb " + (right ? "right" : "wrong"); fb.innerHTML = (right ? "Correct. " : "Not quite. ") + `<span>${why}</span>`; }));
+
+/* ---------- 8. Elbow and silhouette ---------- */
+function bars(svg, vals, best, fmt){
+  const mx = Math.max(...vals), A = css("--brand"), B = css("--classB"), M = css("--muted"), I = css("--ink");
+  $(svg).innerHTML = vals.map((v, i) => { const h = 130*v/mx, x = 14 + i*40; return `<rect x="${x}" y="${150-h}" width="28" height="${h}" rx="3" fill="${i === best ? B : A}" opacity="${i === best ? 1 : .55}"/><text x="${x+14}" y="${145-h}" font-size="10" text-anchor="middle" fill="${I}">${fmt(v)}</text><text x="${x+14}" y="168" font-size="12" text-anchor="middle" fill="${M}">${i+2}</text>`; }).join("");
+}
+$("#evB").addEventListener("click", () => {
+  const P = E.P.filter((_, i) => true), ks = [2,3,4,5,6,7,8], inert = [], sil = [];
+  ks.forEach(k => { const r = kmFull(P, k, 4); inert.push(r.inert); sil.push(silhouette(P, r.L)); });
+  const bs = sil.indexOf(Math.max(...sil));
+  const drops = inert.slice(0, -1).map((v, i) => v - inert[i+1]); let el = 1; for (let i = 1; i < drops.length; i++){ if (drops[i] < drops[i-1]*0.5){ el = i; break; } }
+  bars("#elSvg", inert, el, v => v.toFixed(1)); bars("#siSvg", sil, bs, v => v.toFixed(2));
+  $("#evOut").innerHTML = `The silhouette is highest at <b>k = ${ks[bs]}</b> (${sil[bs].toFixed(2)}). The elbow appears around <b>k = ${ks[el]}</b> (orange bar: after it, each extra cluster saves less than half as much as the step before). ` +
+    (ks[bs] === ks[el] ? "Both measures agree." : "The measures disagree: look at the clusters and think about the purpose before choosing.") +
+    (E.kind === "moons" || E.kind === "rings" ? " For moons and rings, k-means cannot find the true groups at any k, so these measures are misleading here." : "");
+});
+
+/* ---------- Quizzes ---------- */
+const QUIZ = {
+ intro:[["What makes a problem unsupervised?",["The model is very large","The data has no labels; the model must find structure itself","There is no test set","It uses deep learning"],1,"Without labels there is no answer to predict, only structure to find."],
+        ["Income (RM 2,000–10,000) and age (18–70) are used for k-means without scaling. What happens?",["Age dominates","Income dominates the distance","Both count equally","k-means refuses to run"],1,"Larger numbers create larger differences, so income controls the distance."],
+        ["Which distance compares direction rather than size, and is common for text?",["Euclidean","Manhattan","Cosine","Hamming"],2,"Cosine looks at the angle between vectors."]],
+ kmeans:[["What are the two repeated steps of k-means?",["Merge and cut","Assign to nearest centroid, then move centroids to the mean","Find core points, then expand","E-step and M-step"],1,"Assign and update, until assignments stop changing."],
+         ["Why does scikit-learn's KMeans use n_init > 1?",["To use more memory","Different starts can give different results, so it keeps the best","To choose k","To scale the data"],1,"Several starts protect against a bad initial placement."],
+         ["On two curved 'moon' shapes, k-means usually:",["Finds both moons","Cuts across the moons with a straight border","Labels everything as noise","Finds 10 clusters"],1,"It can only make round, convex clusters."]],
+ hier:[["What does the height of a merge in a dendrogram show?",["The number of points","The distance at which the two clusters were merged","The cluster's colour","The silhouette score"],1,"Tall merges join groups that were far apart."],
+       ["Which linkage uses the two closest points of two clusters?",["Single","Complete","Average","Ward"],0,"Single linkage: the closest pair. It can create long chains."],
+       ["Why is hierarchical clustering rarely used on 1 million points?",["It needs labels","It compares all pairs of points, so it is slow and memory-hungry","It only works in 1D","It cannot use Euclidean distance"],1,"The number of pairs grows with n²."]],
+ dbscan:[["A point has fewer than minPts neighbours but lies within eps of a core point. It is a:",["Core point","Border point","Noise point","Centroid"],1,"Border points join the cluster of the nearby core point."],
+         ["What label does DBSCAN give to noise?",["0","−1","k + 1","NaN"],1,"scikit-learn marks noise with −1."],
+         ["You set eps very large. What usually happens?",["Every point becomes noise","Clusters merge into one big cluster","k-means is used instead","Nothing changes"],1,"A large radius connects everything."]],
+ gmm:[["What does a GMM give that k-means does not?",["Faster training","A probability of belonging to each cluster","No need for distance","Automatic labels"],1,"Soft assignment: probabilities instead of one hard label."],
+      ["Which criterion is commonly used to choose k for a GMM?",["Accuracy","BIC: lower is better","Learning rate","Recall"],1,"BIC balances fit against the number of parameters."],
+      ["What shape of cluster can a GMM model that k-means cannot?",["Round","Oval and tilted, with different sizes","Only squares","Only rings"],1,"Each Gaussian has its own covariance (shape and direction)."]],
+ pca:[["PC1 is the direction of:",["Least variation","Most variation in the data","The first feature","The class labels"],1,"PC1 captures the largest share of the variance."],
+      ["PC1 + PC2 explain 96% of the variance. What does this mean?",["Accuracy is 96%","Two components keep almost all the information in the features","96% of points are correct","4% of rows are deleted"],1,"Explained variance measures retained information, not accuracy."],
+      ["Why standardise before PCA?",["PCA needs labels","Otherwise features with large numbers dominate the components","To make it non-linear","It is not needed"],1,"PCA follows variance, and units change variance."]],
+ tsne:[["What does t-SNE try to preserve?",["Global distances","Local neighbourhoods: who is next to whom","The class labels","The original axes"],1,"Neighbours in high dimensions stay neighbours in 2D."],
+       ["You want to reduce 300 features to 20 for a classifier. Use:",["t-SNE","PCA","DBSCAN","The elbow method"],1,"PCA can transform new data; t-SNE cannot."],
+       ["Two t-SNE runs with different seeds look different. This is:",["A bug","Normal: t-SNE is random; trust patterns that repeat","Proof of overfitting","Caused by scaling"],1,"Check stability across seeds and perplexities."]],
+ eval:[["Why can't we simply choose the k with the lowest inertia?",["Inertia is random","Inertia always decreases as k increases","Inertia needs labels","It is too slow"],1,"With k = n, inertia is 0, which is useless."],
+       ["A point has a = 2 and b = 8. Its silhouette is:",["0.25","0.75","−0.75","6"],1,"(8 − 2) / max(2, 8) = 6 / 8 = 0.75."],
+       ["Which measure needs the true labels?",["Silhouette","Inertia","Adjusted Rand Index (ARI)","Davies–Bouldin"],2,"ARI compares clusters with known classes; it is an external measure."]]
+};
+document.querySelectorAll(".quiz").forEach(box => {
+  box.insertAdjacentHTML("beforeend", `<h3>Check your understanding</h3>`);
+  QUIZ[box.dataset.quiz].forEach(([stem, opts, ans, why]) => {
+    const q = document.createElement("div"); q.className = "q";
+    q.innerHTML = `<p class="stem">${stem}</p><div class="opts">${opts.map((o,i)=>`<button type="button" data-i="${i}">${o}</button>`).join("")}</div><p class="fb" aria-live="polite"></p>`;
+    q.querySelectorAll(".opts button").forEach(b => b.addEventListener("click", () => {
+      const right = +b.dataset.i === ans, fb = q.querySelector(".fb");
+      q.querySelectorAll(".opts button").forEach(x => x.classList.remove("right","wrong")); b.classList.add(right ? "right" : "wrong");
+      fb.className = "fb " + (right ? "right" : "wrong"); fb.innerHTML = right ? `Correct. <span>${why}</span>` : "Not quite, try again.";
+    }));
+    box.appendChild(q);
+  });
+});
+matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => { draw(); dendro(); gmm(); pca(); });
+</script>
+</body>
+</html>
