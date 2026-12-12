@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSC738 Weeks 11–12: Reinforcement learning and current trends</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* ===== Edit these links each semester (see CONFIG in the script at the bottom too) ===== */
+:root{
+  --ink:#24253A; --muted:#5E5F75; --paper:#F7F7FB; --panel:#FFFFFF; --line:#DCDCE8;
+  --brand:#4B4C8F; --brand-soft:#ECECF5; --classA:#4B4C8F; --classB:#C2701F; --ok:#2E7D4F; --bad:#B23A3A;
+  --focus:#1D6FA5;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --ink:#E7E7F2; --muted:#A9AAC2; --paper:#16172A; --panel:#1F2038; --line:#34365A;
+    --brand:#9EA0E8; --brand-soft:#2A2B4A; --classA:#8E90E0; --classB:#E39B52; --ok:#6CC08F; --bad:#E07A7A; --focus:#7FB8E6;
+    color-scheme: dark; }
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto} *{transition:none!important} }
+body{margin:0;background:var(--paper);color:var(--ink);font-family:"Source Sans 3",Arial,sans-serif;font-size:18px;line-height:1.55}
+a{color:var(--brand)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+header.top{padding:40px 0 8px}
+.course{color:var(--muted);font-weight:600;margin:0 0 6px}
+h1{font-size:44px;line-height:1.1;margin:0 0 14px;letter-spacing:-0.01em}
+h2{font-size:30px;line-height:1.2;margin:0 0 8px}
+h3{font-size:21px;margin:22px 0 6px}
+p{margin:0 0 12px;max-width:72ch}
+.lead{font-size:20px;color:var(--muted);max-width:64ch}
+code,.mono{font-family:"JetBrains Mono","Courier New",monospace;font-size:0.88em}
+
+/* Explorer: the one bold element */
+.explorer{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:28px;align-items:start;margin:28px 0 12px}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px}
+canvas{display:block;width:100%;height:auto;border-radius:10px;touch-action:none}
+.controls{display:flex;flex-direction:column;gap:16px}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg button{font:inherit;font-size:16px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:var(--paper)}
+label.ctl{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:16px}
+label.ctl span.val{font-weight:400;color:var(--muted)}
+input[type=range]{width:100%;accent-color:var(--brand)}
+.scores{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.score{background:var(--brand-soft);border-radius:12px;padding:10px 14px}
+.score b{display:block;font-size:28px;line-height:1.1}
+.score small{color:var(--muted);font-size:14px}
+.hint{font-size:16px;color:var(--muted);background:var(--panel);border-left:4px solid var(--brand);padding:10px 14px;border-radius:0 10px 10px 0}
+.legend{display:flex;gap:18px;font-size:15px;color:var(--muted);margin-top:8px}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+
+/* Progress */
+.progress{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px 24px;margin:28px 0}
+.progress ol{margin:10px 0 0;padding-left:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 24px}
+.progress li label{display:flex;gap:10px;align-items:flex-start;cursor:pointer;font-size:16px}
+.progress input{margin-top:5px;accent-color:var(--brand);width:18px;height:18px}
+.bar{height:10px;background:var(--brand-soft);border-radius:999px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;width:0;background:var(--brand);transition:width .3s}
+
+/* Units */
+nav.units{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0}
+nav.units a{font-size:15px;text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:4px 12px;color:var(--ink);background:var(--panel)}
+section.unit{border-top:1px solid var(--line);padding:44px 0 20px}
+.unit-head{display:flex;gap:16px;align-items:baseline}
+.num{font-weight:700;color:var(--brand);font-size:30px;min-width:1.6em}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;margin-top:16px}
+.video{aspect-ratio:16/9;background:var(--brand-soft);border-radius:14px;display:flex;align-items:center;justify-content:center;color:var(--muted);text-align:center;padding:16px;overflow:hidden}
+.video iframe{width:100%;height:100%;border:0}
+.slides{aspect-ratio:16/9;background:var(--brand-soft);border-radius:14px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:var(--muted);margin-top:14px}
+.slides.pdf{aspect-ratio:auto;height:min(80vh,760px)}
+.slides iframe{width:100%;height:100%;border:0}
+ul.key{margin:0;padding-left:20px} ul.key li{margin-bottom:6px}
+.demo{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-top:18px}
+.demo h3{margin-top:0}
+.out{font-size:20px;font-weight:700}
+.out.A{color:var(--classA)} .out.B{color:var(--classB)}
+svg text{font-family:"Source Sans 3",Arial,sans-serif}
+.demo svg{max-width:620px;display:block}
+
+/* Quiz */
+.quiz{margin-top:18px}
+.q{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 20px;margin-bottom:12px}
+.q p.stem{font-weight:600;margin-bottom:10px}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opts button{text-align:left;font:inherit;font-size:17px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}
+.opts button.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--panel))}
+.opts button.wrong{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,var(--panel))}
+.fb{margin-top:10px;font-size:16px}
+.fb.right{color:var(--ok)} .fb.wrong{color:var(--bad)}
+.fb span{color:var(--ink)}
+
+table.cmp{border-collapse:collapse;width:100%;font-size:16px;margin-top:12px}
+table.cmp th,table.cmp td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+table.cmp th{color:var(--muted);font-weight:600}
+.tablewrap{overflow-x:auto}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 20px}
+textarea{width:100%;min-height:110px;font:inherit;font-size:16px;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.btn{display:inline-block;font:inherit;font-weight:600;padding:10px 18px;border-radius:10px;background:var(--brand);color:var(--paper);text-decoration:none;border:0;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--brand);border:1px solid var(--brand)}
+footer{color:var(--muted);font-size:15px;padding:40px 0 60px;border-top:1px solid var(--line);margin-top:40px}
+
+@media (max-width:860px){
+  h1{font-size:34px}
+  .explorer,.grid2,.cards{grid-template-columns:1fr}
+}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{font-family:"JetBrains Mono","Courier New",monospace;font-size:15px;padding:4px 10px;border-radius:8px;background:var(--brand-soft);color:var(--ink)}
+input.txt{width:100%;font:inherit;font-size:17px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink)}
+.wbar{display:grid;grid-template-columns:110px 1fr 60px;gap:10px;align-items:center;margin:6px 0;font-size:16px}
+.wbar i{display:block;height:18px;border-radius:6px;background:var(--brand);transition:width .2s}
+.tf{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.tf .q{margin:0}
+.digitbox{display:flex;flex-direction:column;align-items:center;gap:8px}
+.digitbox canvas{width:160px;height:160px;image-rendering:pixelated;border:1px solid var(--line);border-radius:10px;background:#fff}
+.rowimgs{display:grid;grid-template-columns:110px repeat(6,minmax(0,1fr));gap:8px;align-items:center;margin:6px 0;font-size:15px;color:var(--muted)}
+.rowimgs canvas{width:100%;max-width:72px;aspect-ratio:1;image-rendering:pixelated;border:1px solid var(--line);border-radius:6px;background:#fff}
+.formula{font-family:"JetBrains Mono","Courier New",monospace;font-size:17px;background:var(--brand-soft);border-radius:10px;padding:10px 14px;margin:10px 0;overflow-x:auto}
+.legend{flex-wrap:wrap;gap:6px 14px}
+@media (max-width:860px){ .explorer{grid-template-columns:minmax(0,1fr)} .rowimgs{grid-template-columns:70px repeat(6,minmax(0,1fr))} }
+.inrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:8px 0}
+.inrow label{display:flex;flex-direction:column;gap:4px;font-size:15px;font-weight:600}
+.inrow input,.inrow select,select.txt{font:inherit;font-size:16px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink)}
+.match{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:10px;align-items:center;margin:6px 0;font-size:16px}
+@media (max-width:860px){ .match{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <p class="course">CSC738 Advanced Machine Learning, Weeks 11–12 self-study</p>
+  <h1>Reinforcement learning and the trends shaping ML today</h1>
+  <p class="lead">Train a real Q-learning agent in your browser and watch rewards spread backwards through its Q-table. Then explore how LLMs pick words, how diffusion models remove noise, how to explain and check a model for fairness, and how models are kept working after deployment.</p>
+</header>
+
+<div class="explorer" id="explorer">
+  <div class="stage">
+    <svg id="gw" viewBox="0 0 500 500" width="100%" role="img" aria-label="A 5 by 5 grid world. Colour shows the best Q-value in each cell, arrows show the best action, and a line shows the agent's last episode."></svg>
+    <div class="legend"><span><i class="dot" style="background:#2E7D4F"></i>G = goal, +10</span><span><i class="dot" style="background:#B23A3A"></i>P = pit, −10</span><span><i class="dot" style="background:#5E5F75"></i>wall</span><span>S = start · arrow = best action</span></div>
+  </div>
+  <div class="controls">
+    <div>
+      <p style="font-weight:600;margin-bottom:6px">World</p>
+      <div class="seg" id="gwSeg" role="group" aria-label="World type">
+        <button data-s="0" aria-pressed="true">Deterministic</button><button data-s="1" aria-pressed="false">Slippery (20%)</button>
+      </div>
+    </div>
+    <label class="ctl">Learning rate α <span class="val" id="gaVal"></span><input type="range" id="ga" min="0.05" max="1" step="0.05" value="0.5"></label>
+    <label class="ctl">Discount γ <span class="val" id="ggVal"></span><input type="range" id="gg" min="0" max="0.99" step="0.01" value="0.9"></label>
+    <label class="ctl">Exploration ε <span class="val" id="geVal"></span><input type="range" id="ge" min="0" max="1" step="0.05" value="0.2"></label>
+    <p style="display:flex;gap:10px;flex-wrap:wrap;margin:0"><button class="btn" id="gw1">Run 1 episode</button><button class="btn" id="gw50">Run 50</button><button class="btn ghost" id="gwR">Reset</button></p>
+    <div class="scores">
+      <div class="score"><b id="gwEp">0</b><small>Episodes</small></div>
+      <div class="score"><b id="gwSucc">–</b><small>Goal reached, last 50</small></div>
+    </div>
+    <p class="hint" id="gwHint"></p>
+  </div>
+</div>
+
+<section class="progress" aria-labelledby="progTitle">
+  <h2 id="progTitle">Your plan for these two weeks</h2>
+  <p>About 4 hours each week. Tick each step as you finish it; your ticks are saved in this browser only.</p>
+  <div class="bar" aria-hidden="true"><i id="barFill"></i></div>
+  <p id="progText" style="font-size:15px;color:var(--muted);margin-top:6px"></p>
+  <ol id="checklist"></ol>
+  <nav class="units" aria-label="Jump to a topic">
+    <a href="#slides">Slides</a><a href="#mdp">RL and MDP</a><a href="#ql">Q-learning</a><a href="#deep">Deep RL</a><a href="#eval">Evaluation</a><a href="#llm">LLMs and GenAI</a><a href="#xai">Responsible AI</a><a href="#mlops">MLOps</a><a href="#apps">Applications</a><a href="#practice">Lab</a>
+  </nav>
+</section>
+
+<section class="unit" id="slides">
+  <h2>Lecture slides</h2>
+  <p>Parts 1–5 are Week 11 (reinforcement learning); Parts 6–9 are Week 12 (current and future trends). The speaker notes contain the full explanations and worked examples.</p>
+  <div class="slides" id="slideBox"></div>
+  <p id="slideLink" style="margin-top:10px"></p>
+</section>
+
+<section class="unit" id="mdp">
+  <div class="unit-head"><span class="num">1</span><h2>Reinforcement learning and the MDP</h2></div>
+  <div class="grid2">
+    <div class="video" data-video="rl"></div>
+    <div>
+      <ul class="key">
+        <li>An agent takes actions in an environment and learns from rewards, which can be delayed.</li>
+        <li>An MDP has states S, actions A, transitions P, rewards R and a discount factor γ (gamma).</li>
+        <li>Return G = r₁ + γr₂ + γ²r₃ + …: rewards further away count less.</li>
+        <li>Exploration vs exploitation: ε-greedy picks a random action with probability ε.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="demo">
+    <h3>Try it: the discounted return</h3>
+    <p>Type the rewards received at steps 1 to 5, then move γ. The Mars rover example: rewards 0, 0, 10 with γ = 0.9 gives 8.1.</p>
+    <div class="inrow" id="rIn"></div>
+    <label class="ctl">Discount γ <span class="val" id="rgVal"></span><input type="range" id="rg" min="0" max="1" step="0.01" value="0.9"></label>
+    <div class="formula" id="rF"></div>
+    <p id="rOut"></p>
+  </div>
+  <div class="demo">
+    <h3>Try it: ε-greedy</h3>
+    <label class="ctl">ε <span class="val" id="egVal"></span><input type="range" id="eg" min="0" max="1" step="0.05" value="0.1"></label>
+    <label class="ctl">Number of actions <span class="val" id="enVal"></span><input type="range" id="en" min="2" max="8" step="1" value="4"></label>
+    <div class="formula" id="eF"></div>
+  </div>
+  <div class="quiz" data-quiz="mdp"></div>
+</section>
+
+<section class="unit" id="ql">
+  <div class="unit-head"><span class="num">2</span><h2>Q-learning</h2></div>
+  <div class="grid2">
+    <div class="video" data-video="qlearn"></div>
+    <div>
+      <ul class="key">
+        <li>Q(s, a) estimates the return of taking action a in state s, then acting well.</li>
+        <li>Update: Q ← Q + α [r + γ max Q(s′, a′) − Q]. At a terminal state the target is just r.</li>
+        <li>Rewards spread backwards one step at a time, so learning needs many episodes.</li>
+        <li>Q-tables fail when there are too many states or continuous states: use a neural network.</li>
+      </ul>
+      <p class="hint">In the explorer: press “Run 1 episode” a few times and watch the green spread back from the goal. Then set γ to 0.3 and reset: what happens far from the goal?</p>
+    </div>
+  </div>
+  <div class="demo">
+    <h3>Try it: one Q-learning update</h3>
+    <div class="inrow">
+      <label>Old Q(s, a)<input type="number" id="qQ" value="2" step="0.1"></label>
+      <label>Reward r<input type="number" id="qR" value="0" step="0.1"></label>
+      <label>max Q(s′, a′)<input type="number" id="qM" value="7" step="0.1"></label>
+      <label>α<input type="number" id="qA" value="0.5" step="0.05" min="0" max="1"></label>
+      <label>γ<input type="number" id="qG" value="0.9" step="0.01" min="0" max="1"></label>
+      <label>Next state<select id="qT"><option value="0">not terminal</option><option value="1">terminal</option></select></label>
+    </div>
+    <div class="formula" id="qF"></div>
+    <p id="qOut"></p>
+  </div>
+  <div class="quiz" data-quiz="ql"></div>
+</section>
+
+<section class="unit" id="deep">
+  <div class="unit-head"><span class="num">3</span><h2>Deep RL: DQN and policy gradient</h2></div>
+  <div class="grid2">
+    <div class="video" data-video="deeprl"></div>
+    <div>
+      <ul class="key">
+        <li>DQN: a neural network (a CNN for images) outputs Q for every action.</li>
+        <li>Experience replay trains on random past steps; a target network keeps the target steady.</li>
+        <li>Policy gradient learns action probabilities directly: good returns make actions more likely.</li>
+        <li>Actor-critic methods such as PPO combine both; PPO is used in RLHF for chatbots.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="demo">
+    <h3>Try it: the DQN target and loss</h3>
+    <div class="inrow">
+      <label>Reward r<input type="number" id="dR" value="1" step="0.1"></label>
+      <label>γ<input type="number" id="dG" value="0.9" step="0.01"></label>
+      <label>Target net: max Q(s′)<input type="number" id="dM" value="5" step="0.1"></label>
+      <label>Online net: Q(s, a)<input type="number" id="dP" value="4" step="0.1"></label>
+    </div>
+    <div class="formula" id="dF"></div>
+  </div>
+  <div class="demo">
+    <h3>Try it: one policy gradient step</h3>
+    <p>Two actions with preferences h(Left) and h(Right); probabilities come from softmax. The agent took <b>Right</b> and got return G.</p>
+    <label class="ctl">h(Left) <span class="val" id="phVal"></span><input type="range" id="ph" min="-2" max="2" step="0.1" value="0.4"></label>
+    <label class="ctl">Return G <span class="val" id="pgVal"></span><input type="range" id="pgG" min="-10" max="10" step="1" value="5"></label>
+    <label class="ctl">Learning rate α <span class="val" id="paVal"></span><input type="range" id="pa" min="0.01" max="0.5" step="0.01" value="0.1"></label>
+    <div id="pBars"></div>
+    <div class="formula" id="pF"></div>
+  </div>
+  <div class="quiz" data-quiz="deep"></div>
+</section>
+
+<section class="unit" id="eval">
+  <div class="unit-head"><span class="num">4</span><h2>Evaluating RL and its challenges</h2></div>
+  <div class="grid2">
+    <div class="video" data-video="rleval"></div>
+    <div>
+      <ul class="key">
+        <li>Report the average return over many test episodes with exploration off.</li>
+        <li>Train with several random seeds and report mean, spread and failures, not only the best run.</li>
+        <li>Challenges: sample inefficiency, reward hacking, sparse rewards, instability, sim-to-real, safety.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="demo">
+    <h3>Try it: report five seeds honestly</h3>
+    <p>Test returns of the same algorithm trained with five random seeds (CartPole, maximum 500).</p>
+    <div class="inrow" id="sIn"></div>
+    <div class="scores" style="grid-template-columns:repeat(auto-fit,minmax(110px,1fr))">
+      <div class="score"><b id="sMean">–</b><small>Mean</small></div><div class="score"><b id="sMed">–</b><small>Median</small></div>
+      <div class="score"><b id="sSd">–</b><small>Std</small></div><div class="score"><b id="sMin">–</b><small>Worst</small></div>
+    </div>
+    <p id="sOut" style="margin-top:10px"></p>
+  </div>
+  <div class="demo">
+    <h3>Try it: true or false?</h3>
+    <div class="tf" id="tfBox"></div>
+  </div>
+</section>
+
+<section class="unit" id="llm">
+  <div class="unit-head"><span class="num">5</span><h2>LLMs, generative AI, foundation and diffusion models</h2></div>
+  <div class="grid2">
+    <div class="video" data-video="llm"></div>
+    <div>
+      <ul class="key">
+        <li>An LLM predicts the next token with a Transformer, then repeats. Temperature controls randomness.</li>
+        <li>Training: pretraining (self-supervised) → instruction tuning → RLHF. Use: prompting, RAG, fine-tuning.</li>
+        <li>Foundation models: one large pretrained model adapted to many tasks (GPT, CLIP, Whisper, AlphaFold).</li>
+        <li>Diffusion: add noise step by step, train a network to predict the noise, generate by removing it.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="demo">
+    <h3>Try it: temperature</h3>
+    <p>Prompt: <b>“Saya suka makan nasi …”</b>. Change the model’s scores (logits) and the temperature.</p>
+    <div class="inrow">
+      <label>lemak<input type="number" id="l1" value="2" step="0.1"></label>
+      <label>goreng<input type="number" id="l2" value="1.5" step="0.1"></label>
+      <label>ayam<input type="number" id="l3" value="0.5" step="0.1"></label>
+    </div>
+    <label class="ctl">Temperature T <span class="val" id="ltVal"></span><input type="range" id="lt" min="0.1" max="3" step="0.1" value="1"></label>
+    <div id="lBars"></div>
+    <p><button class="btn ghost" id="lS">Sample 20 words</button></p>
+    <p class="formula" id="lSamp">–</p>
+  </div>
+  <div class="demo">
+    <h3>Try it: adding noise in a diffusion model</h3>
+    <p>A handwritten 2 (8 × 8 pixels). Each pixel becomes √ᾱ · x₀ + √(1 − ᾱ) · ε. The network is trained to predict ε.</p>
+    <label class="ctl">Signal kept ᾱ <span class="val" id="daVal"></span><input type="range" id="da" min="0" max="1" step="0.01" value="0.64"></label>
+    <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:center">
+      <div class="digitbox"><canvas id="dc0" width="8" height="8" aria-label="Clean digit"></canvas><small>clean x₀</small></div>
+      <div class="digitbox"><canvas id="dc1" width="8" height="8" aria-label="Noisy digit"></canvas><small>noisy xₜ</small></div>
+    </div>
+    <p id="dOut" style="margin-top:10px"></p>
+  </div>
+  <div class="quiz" data-quiz="llm"></div>
+</section>
+
+<section class="unit" id="xai">
+  <div class="unit-head"><span class="num">6</span><h2>Explainable, responsible and ethical AI</h2></div>
+  <div class="grid2">
+    <div class="video" data-video="xai"></div>
+    <div>
+      <ul class="key">
+        <li>Explain globally (which features matter overall) and locally (why this one decision): SHAP, LIME, Grad-CAM, counterfactuals.</li>
+        <li>SHAP: base value + each feature’s push = the prediction.</li>
+        <li>Fairness: compare approval and error rates per group; a ratio below 0.80 is a warning sign.</li>
+        <li>Malaysia’s AIGE (2024) has 7 principles; an AI Governance Bill is expected in early 2027.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="demo">
+    <h3>Try it: build a SHAP explanation</h3>
+    <p>Predicted probability of loan default. The bank rejects at 0.40 or above.</p>
+    <label class="ctl">Base value (average) <span class="val" id="x0Val"></span><input type="range" id="x0" min="0.05" max="0.6" step="0.01" value="0.30"></label>
+    <label class="ctl">Missed payments <span class="val" id="x1Val"></span><input type="range" id="x1" min="-0.3" max="0.4" step="0.01" value="0.25"></label>
+    <label class="ctl">Income <span class="val" id="x2Val"></span><input type="range" id="x2" min="-0.3" max="0.3" step="0.01" value="0.08"></label>
+    <label class="ctl">Years in same job <span class="val" id="x3Val"></span><input type="range" id="x3" min="-0.3" max="0.3" step="0.01" value="-0.15"></label>
+    <svg id="xSvg" viewBox="0 0 640 230" width="100%" role="img" aria-label="Waterfall chart of the SHAP explanation"></svg>
+    <p id="xOut"></p>
+  </div>
+  <div class="demo">
+    <h3>Try it: disparate impact ratio</h3>
+    <div class="inrow">
+      <label>Group A applicants<input type="number" id="fA" value="500" min="1"></label>
+      <label>Group A approved<input type="number" id="fAa" value="300" min="0"></label>
+      <label>Group B applicants<input type="number" id="fB" value="200" min="1"></label>
+      <label>Group B approved<input type="number" id="fBa" value="84" min="0"></label>
+    </div>
+    <div class="formula" id="fF"></div>
+    <p id="fOut"></p>
+  </div>
+  <div class="quiz" data-quiz="xai"></div>
+</section>
+
+<section class="unit" id="mlops">
+  <div class="unit-head"><span class="num">7</span><h2>MLOps and model deployment</h2></div>
+  <div class="grid2">
+    <div class="video" data-video="mlops"></div>
+    <div>
+      <ul class="key">
+        <li>Lifecycle: data → train → evaluate → deploy → monitor → retrain.</li>
+        <li>Tools: Git and DVC (versions), MLflow (experiments), Docker (packaging), FastAPI (serving), CI/CD.</li>
+        <li>Deploy as batch, real-time API, on the edge, or inside another app.</li>
+        <li>Monitor for data drift and concept drift; keep a model card for every model.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="demo">
+    <h3>Try it: monitor a deployed fraud model (illustration)</h3>
+    <p>Recall falls as fraud patterns change. Set an alert threshold and move through the months.</p>
+    <label class="ctl">Months since deployment <span class="val" id="mmVal"></span><input type="range" id="mm" min="0" max="12" step="1" value="0"></label>
+    <label class="ctl">Retrain if recall falls below <span class="val" id="mtVal"></span><input type="range" id="mt" min="0.70" max="0.92" step="0.01" value="0.85"></label>
+    <svg id="mSvg" viewBox="0 0 640 220" width="100%" role="img" aria-label="Recall over months with the alert threshold"></svg>
+    <p><button class="btn ghost" id="mR">Retrain now</button></p>
+    <p id="mOut"></p>
+  </div>
+  <div class="quiz" data-quiz="mlops"></div>
+</section>
+
+<section class="unit" id="apps">
+  <div class="unit-head"><span class="num">8</span><h2>Applications: transportation, agriculture, medical</h2></div>
+  <div class="grid2">
+    <div class="video" data-video="apps"></div>
+    <div>
+      <ul class="key">
+        <li>Transportation: traffic forecasting, detection for driver assistance, RL for traffic signals.</li>
+        <li>Agriculture: leaf disease and fruit ripeness from images, yield prediction, smart irrigation.</li>
+        <li>Medical: retinal screening, tumour segmentation, risk scores with explanations, AlphaFold.</li>
+        <li>The same techniques appear everywhere; the data, risks and rules change.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="demo">
+    <h3>Try it: match each problem to a technique</h3>
+    <div id="mBox"></div>
+    <p><button class="btn" id="mChk">Check my answers</button></p>
+    <p id="mRes" aria-live="polite"></p>
+  </div>
+</section>
+
+<section class="unit" id="practice">
+  <div class="unit-head"><span class="num">9</span><h2>Practise in the lab and reflect</h2></div>
+  <p>The Weeks 11–12 lab trains Q-learning, DQN and policy gradient agents, then explains a medical model with SHAP, checks a loan model for fairness, and saves, monitors and retrains a model. A CPU runtime in Google Colab is enough.</p>
+  <p style="display:flex;gap:12px;flex-wrap:wrap">
+    <a class="btn" id="labLink" href="#">Open Google Colab</a>
+    <a class="btn ghost" id="sheetLink" href="#">Download the lab sheet</a>
+  </p>
+  <h3>Reflection (stays on this device)</h3>
+  <p>Which part of your Group Project would change after these two weeks: reporting over several seeds, adding an explanation, checking results per group, or adding a model card? Write one concrete change.</p>
+  <textarea id="reflect" aria-label="Your reflection"></textarea>
+</section>
+
+<section class="unit" id="ufuture">
+  <div class="unit-head"><span class="num">10</span><h2>Discuss in i-Discuss (UFuture)</h2></div>
+  <p>Post your answers to the lab activities in the Weeks 11–12 topic of i-Discuss on UFuture, together with your reflection.</p>
+</section>
+
+<footer>CSC738 Advanced Machine Learning. Self-study material for Weeks 11–12: Reinforcement Learning (MDP, Q-learning, DQN, policy gradient, evaluation and challenges) and Current and Future Trends (LLMs, generative AI, responsible AI, MLOps, applications).</footer>
+</div>
+<script>
+/* ===================== LECTURER: EDIT THESE LINKS ===================== */
+const CONFIG = {
+  // Paste YouTube links, or leave "" to show a placeholder.
+  videos: { rl:"", qlearn:"", deeprl:"", rleval:"", llm:"", xai:"", mlops:"", apps:"" },
+  // Slides: a PDF in the same repository (e.g. "week11-12_slides.pdf") or a Google Slides link.
+  slidesUrl: "",
+  labUrl: "",      // Google Colab link to the Weeks 11–12 notebook
+  sheetUrl: ""     // e.g. "week11-12_lab.docx" uploaded to the same repository
+};
+/* ===================================================================== */
+
+const $ = s => document.querySelector(s);
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+const f2 = v => (Math.round(v*100)/100).toFixed(2), f3 = v => (Math.round(v*1000)/1000).toFixed(3);
+const num = id => { const v = parseFloat($(id).value); return isFinite(v) ? v : 0; };
+function seg(sel, cb){ document.querySelectorAll(sel+" button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(sel+" button").forEach(x => x.setAttribute("aria-pressed", x === b)); cb(b); })); }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function ytEmbed(url){ const m = url.match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/); return m ? "https://www.youtube-nocookie.com/embed/" + m[1] : null; }
+document.querySelectorAll(".video").forEach(el => {
+  const url = CONFIG.videos[el.dataset.video] || "", src = url && ytEmbed(url);
+  if (src) el.innerHTML = `<iframe src="${src}" title="Video: ${el.closest("section").querySelector("h2").textContent}" allowfullscreen loading="lazy"></iframe>`;
+  else el.textContent = "Video link will be added by your lecturer.";
+});
+for (const [id, url] of [["#labLink", CONFIG.labUrl], ["#sheetLink", CONFIG.sheetUrl]]) {
+  const a = $(id); if (!a) continue;
+  if (url) { a.href = url; a.target = "_blank"; a.rel = "noopener"; }
+  else { a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); a.style.opacity = .5; a.title = "Link will be added by your lecturer"; }
+}
+(function(){
+  const url = CONFIG.slidesUrl.trim(), box = $("#slideBox"), link = $("#slideLink");
+  if (!url){ box.textContent = "Slides will be added by your lecturer."; return; }
+  let src = url; const isPdf = /\.pdf($|[?#])/i.test(url);
+  const g = url.match(/docs\.google\.com\/presentation\/d\/(?:e\/)?([\w-]+)/);
+  if (g) src = url.includes("/d/e/") ? url.replace(/\/pub.*$/, "/embed?start=false&loop=false") : `https://docs.google.com/presentation/d/${g[1]}/embed?start=false&loop=false`;
+  if (isPdf) box.classList.add("pdf");
+  box.innerHTML = `<iframe src="${src}" title="Weeks 11–12 lecture slides" loading="lazy" allowfullscreen></iframe>`;
+  link.innerHTML = `<a href="${url}" target="_blank" rel="noopener">Open the slides in a new tab</a>${isPdf ? " (best on phones)" : ""}`;
+})();
+
+/* ---------- Checklist ---------- */
+const KEY = "csc738w1112";
+const STEPS = ["Train the grid-world agent in the explorer (15 min)","Week 11 slides, Parts 1–5 (60 min)","1 RL and MDP: video, demos, check (25 min)","2 Q-learning: video, demo, check (25 min)","3 Deep RL: video, demos, check (25 min)","4 Evaluation: video, demos (15 min)","Week 12 slides, Parts 6–9 (60 min)","5 LLMs and GenAI: video, demos, check (25 min)","6 Responsible AI: video, demos, check (25 min)","7 MLOps: video, demo, check (15 min)","8 Applications: video, matching (15 min)","Weeks 11–12 lab in Colab (90 min)","Post in i-Discuss with your reflection (10 min)"];
+const ol = $("#checklist");
+STEPS.forEach((s, i) => {
+  const li = document.createElement("li");
+  li.innerHTML = `<label><input type="checkbox" ${store.get(KEY+"-done", []).includes(i) ? "checked" : ""}><span>${s}</span></label>`;
+  li.querySelector("input").addEventListener("change", e => {
+    const set = new Set(store.get(KEY+"-done", [])); e.target.checked ? set.add(i) : set.delete(i);
+    store.set(KEY+"-done", [...set]); updateBar();
+  });
+  ol.appendChild(li);
+});
+function updateBar(){ const n = store.get(KEY+"-done", []).length; $("#barFill").style.width = (100*n/STEPS.length)+"%"; $("#progText").textContent = `${n} of ${STEPS.length} steps done`; }
+updateBar();
+const ta = $("#reflect"); ta.value = store.get(KEY+"-reflect", ""); ta.addEventListener("input", () => store.set(KEY+"-reflect", ta.value));
+
+/* ---------- Grid-world Q-learning explorer ---------- */
+const MAP = ["....G", ".W.P.", ".....", ".PW..", "S...."];
+const N = 5, ACT = [[-1,0],[0,1],[1,0],[0,-1]];   // up, right, down, left
+const ARW = ["M0 -14 L9 2 L3 2 L3 14 L-3 14 L-3 2 L-9 2Z"];
+const GW = { Q: null, ep: 0, wins: [], path: [], slip: false };
+function gwReset(){ GW.Q = Array.from({length: N*N}, () => [0,0,0,0]); GW.ep = 0; GW.wins = []; GW.path = []; gwDraw(); }
+const cell = (r, c) => MAP[r][c];
+function step(r, c, a){
+  if (GW.slip && Math.random() < 0.2) a = Math.floor(Math.random()*4);
+  let nr = r + ACT[a][0], nc = c + ACT[a][1];
+  if (nr < 0 || nr >= N || nc < 0 || nc >= N || cell(nr, nc) === "W"){ nr = r; nc = c; }
+  const t = cell(nr, nc); return [nr, nc, t === "G" ? 10 : t === "P" ? -10 : 0, t === "G" || t === "P"];
+}
+function bestA(q){ const m = Math.max(...q), idx = q.map((v, i) => v === m ? i : -1).filter(i => i >= 0); return idx[Math.floor(Math.random()*idx.length)]; }
+function episode(){
+  const al = +$("#ga").value, ga = +$("#gg").value, ep = +$("#ge").value;
+  let r = 4, c = 0, path = [[r, c]], win = 0;
+  for (let k = 0; k < 60; k++){
+    const s = r*N + c, a = Math.random() < ep ? Math.floor(Math.random()*4) : bestA(GW.Q[s]);
+    const [nr, nc, rw, term] = step(r, c, a), s2 = nr*N + nc;
+    const target = rw + (term ? 0 : ga*Math.max(...GW.Q[s2]));
+    GW.Q[s][a] += al*(target - GW.Q[s][a]);
+    r = nr; c = nc; path.push([r, c]);
+    if (term){ win = rw > 0 ? 1 : 0; break; }
+  }
+  GW.ep++; GW.wins.push(win); GW.path = path;
+}
+function gwDraw(){
+  const S = 100, G = css("--ok"), B = css("--bad"), I = css("--ink"), M = css("--muted"), P = css("--panel"), L = css("--line");
+  let s = "";
+  const vals = GW.Q.map(q => Math.max(...q)), mx = Math.max(10, ...vals.map(Math.abs));
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++){
+    const t = cell(r, c), x = c*S, y = r*S, v = vals[r*N + c];
+    let fill = P, op = 1;
+    if (t === "W") fill = M; else if (t === "G") fill = G; else if (t === "P") fill = B;
+    s += `<rect x="${x+2}" y="${y+2}" width="${S-4}" height="${S-4}" rx="10" fill="${fill}" stroke="${L}"/>`;
+    if (t === "." || t === "S"){
+      if (v !== 0) s += `<rect x="${x+2}" y="${y+2}" width="${S-4}" height="${S-4}" rx="10" fill="${v > 0 ? G : B}" opacity="${Math.min(.75, Math.abs(v)/mx*0.9)}"/>`;
+      if (GW.Q[r*N + c].some(q => q !== 0)){
+        const a = GW.Q[r*N + c].indexOf(Math.max(...GW.Q[r*N + c]));
+        s += `<path d="${ARW[0]}" transform="translate(${x+50} ${y+44}) rotate(${a*90})" fill="${I}"/>`;
+      }
+      s += `<text x="${x+50}" y="${y+86}" text-anchor="middle" font-size="15" fill="${I}">${v.toFixed(2)}</text>`;
+      if (t === "S") s += `<text x="${x+12}" y="${y+24}" font-size="17" font-weight="700" fill="${I}">S</text>`;
+    } else if (t !== "W") s += `<text x="${x+50}" y="${y+60}" text-anchor="middle" font-size="34" font-weight="700" fill="${P}">${t}</text>`;
+  }
+  if (GW.path.length > 1) s += `<polyline points="${GW.path.map(([r, c]) => `${c*S+50},${r*S+50}`).join(" ")}" fill="none" stroke="${css("--classB")}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" opacity=".85"/>`;
+  $("#gw").innerHTML = s;
+  $("#gaVal").textContent = (+$("#ga").value).toFixed(2); $("#ggVal").textContent = (+$("#gg").value).toFixed(2); $("#geVal").textContent = (+$("#ge").value).toFixed(2);
+  $("#gwEp").textContent = GW.ep;
+  const last = GW.wins.slice(-50); $("#gwSucc").textContent = last.length ? Math.round(100*last.reduce((a, b) => a + b, 0)/last.length) + "%" : "–";
+  const startV = vals[4*N];
+  $("#gwHint").textContent = GW.ep === 0 ? "All Q-values start at 0. Run one episode: only the step that reached the goal or the pit learns something."
+    : GW.ep < 10 ? "Rewards travel backwards one step per visit. Keep running episodes and watch the green spread from G towards S."
+    : +$("#gg").value < 0.5 ? `With a small γ, values far from the goal stay close to 0: the agent is short-sighted. Start value: ${startV.toFixed(2)}.`
+    : GW.slip ? "Slippery: moves sometimes go the wrong way, so cells next to the pit get lower values and the policy keeps a safer distance."
+    : `The arrows now form a path from S to G around the pits. Start value ${startV.toFixed(2)}: the goal is 8 moves away, so with γ = 0.9 the ideal value is 10 × 0.9⁷ ≈ 4.78.`;
+}
+["#ga", "#gg", "#ge"].forEach(id => $(id).addEventListener("input", gwDraw));
+$("#gw1").addEventListener("click", () => { episode(); gwDraw(); });
+$("#gw50").addEventListener("click", () => { for (let i = 0; i < 50; i++) episode(); gwDraw(); });
+$("#gwR").addEventListener("click", gwReset);
+seg("#gwSeg", b => { GW.slip = b.dataset.s === "1"; gwReset(); });
+gwReset();
+
+/* ---------- Unit 1 ---------- */
+const R0 = [0, 0, 10, 0, 0];
+$("#rIn").innerHTML = R0.map((v, i) => `<label>r${"₁₂₃₄₅"[i]}<input type="number" id="r${i}" value="${v}" step="1"></label>`).join("");
+function ret(){
+  const g = +$("#rg").value, r = [0,1,2,3,4].map(i => num("#r"+i)); $("#rgVal").textContent = g.toFixed(2);
+  let G = 0; const terms = r.map((v, i) => { const t = v*Math.pow(g, i); G += t; return `${f2(Math.pow(g, i))}×${v}`; });
+  $("#rF").innerHTML = `G = ${terms.join(" + ")}<br>&nbsp;&nbsp;= <b>${f3(G)}</b>`;
+  $("#rOut").textContent = g < 0.3 ? "γ is small: almost only the first reward counts. The agent is short-sighted." : g > 0.95 ? "γ is close to 1: rewards far in the future count almost fully. The agent plans ahead." : "Each step of delay multiplies a reward by γ once more.";
+}
+document.querySelectorAll("#rIn input").forEach(i => i.addEventListener("input", ret)); $("#rg").addEventListener("input", ret); ret();
+function egr(){
+  const e = +$("#eg").value, n = +$("#en").value; $("#egVal").textContent = e.toFixed(2); $("#enVal").textContent = n;
+  $("#eF").innerHTML = `P(best) = (1 − ε) + ε/n = ${f2(1 - e)} + ${f3(e/n)} = <b>${f3(1 - e + e/n)}</b><br>P(each other action) = ε/n = <b>${f3(e/n)}</b>`;
+}
+["#eg", "#en"].forEach(id => $(id).addEventListener("input", egr)); egr();
+
+/* ---------- Unit 2 ---------- */
+function qup(){
+  const Q = num("#qQ"), r = num("#qR"), m = num("#qM"), a = num("#qA"), g = num("#qG"), term = $("#qT").value === "1";
+  const target = term ? r : r + g*m, nq = Q + a*(target - Q);
+  $("#qM").disabled = term;
+  $("#qF").innerHTML = `target = ${term ? "r = " + r : `r + γ·max Q(s′) = ${r} + ${g}×${m} = ${f3(target)}`}<br>error = target − Q = ${f3(target)} − ${Q} = ${f3(target - Q)}<br>new Q = ${Q} + ${a} × ${f3(target - Q)} = <b>${f3(nq)}</b>`;
+  $("#qOut").textContent = target > Q ? "Better than expected: Q goes up, so this action becomes more attractive." : target < Q ? "Worse than expected: Q goes down, so ε-greedy will choose this action less." : "Exactly as expected: no change.";
+}
+["#qQ", "#qR", "#qM", "#qA", "#qG", "#qT"].forEach(id => $(id).addEventListener("input", qup)); qup();
+
+/* ---------- Unit 3 ---------- */
+function dqn(){
+  const r = num("#dR"), g = num("#dG"), m = num("#dM"), p = num("#dP"), y = r + g*m;
+  $("#dF").innerHTML = `y = r + γ · max Q_target(s′) = ${r} + ${g}×${m} = <b>${f3(y)}</b><br>loss = (y − Q(s, a))² = (${f3(y)} − ${p})² = <b>${f3((y - p)**2)}</b><br>Gradient descent moves Q(s, a) ${y > p ? "up" : y < p ? "down" : "nowhere"} towards ${f3(y)}.`;
+}
+["#dR", "#dG", "#dM", "#dP"].forEach(id => $(id).addEventListener("input", dqn)); dqn();
+function bar(label, p, col){ return `<div class="wbar"><span>${label}</span><span style="background:var(--brand-soft);border-radius:6px"><i style="width:${(p*100).toFixed(1)}%;background:${col}"></i></span><b>${p.toFixed(2)}</b></div>`; }
+function pg(){
+  const hL = +$("#ph").value, G = +$("#pgG").value, a = +$("#pa").value; let hR = 0;
+  $("#phVal").textContent = hL.toFixed(1); $("#pgVal").textContent = G; $("#paVal").textContent = a.toFixed(2);
+  const pR = 1/(1 + Math.exp(hL - hR)), dR = 1 - pR, dL = -(1 - pR);
+  const hR2 = hR + a*G*dR, hL2 = hL + a*G*dL, pR2 = 1/(1 + Math.exp(hL2 - hR2));
+  $("#pBars").innerHTML = bar("P(Right) before", pR, css("--muted")) + bar("P(Right) after", pR2, G >= 0 ? css("--ok") : css("--bad"));
+  $("#pF").innerHTML = `h(R): 0 + ${a}×${G}×${f2(dR)} = ${f2(hR2)} · h(L): ${hL} + ${a}×${G}×(${f2(dL)}) = ${f2(hL2)}<br>P(Right): ${f2(pR)} → <b>${f2(pR2)}</b> (${G > 0 ? "good return: Right becomes more likely" : G < 0 ? "bad return: Right becomes less likely" : "G = 0: no change"})`;
+}
+["#ph", "#pgG", "#pa"].forEach(id => $(id).addEventListener("input", pg)); pg();
+
+/* ---------- Unit 4 ---------- */
+const S0 = [500, 480, 210, 495, 500];
+$("#sIn").innerHTML = S0.map((v, i) => `<label>Seed ${i+1}<input type="number" id="s${i}" value="${v}" min="0" max="500"></label>`).join("");
+function seeds(){
+  const v = [0,1,2,3,4].map(i => num("#s"+i)), mean = v.reduce((a, b) => a + b)/5, srt = [...v].sort((a, b) => a - b), sd = Math.sqrt(v.reduce((a, b) => a + (b - mean)**2, 0)/5);
+  $("#sMean").textContent = mean.toFixed(1); $("#sMed").textContent = srt[2]; $("#sSd").textContent = sd.toFixed(1); $("#sMin").textContent = srt[0];
+  $("#sOut").textContent = sd > 50 ? `Results vary a lot between seeds. An honest report: “mean ${mean.toFixed(0)} ± ${sd.toFixed(0)} over 5 seeds; one run reached only ${srt[0]}”. Reporting only the best run (${srt[4]}) would mislead.` : `The seeds agree well: mean ${mean.toFixed(1)}, std ${sd.toFixed(1)}. Still report all five, not only the best.`;
+}
+document.querySelectorAll("#sIn input").forEach(i => i.addEventListener("input", seeds)); seeds();
+const TF = [["During testing, an RL agent should keep exploring with ε = 0.1 to get a fair score.", false, "False. Turn exploration off (ε = 0) when you test, or random actions lower the score."],
+  ["A boat-racing agent that circles to collect bonus points instead of finishing is an example of reward hacking.", true, "True. It maximised the reward it was given, not the goal its designers meant."],
+  ["If one training run reaches 500 on CartPole, the algorithm reliably solves CartPole.", false, "False. Other seeds may fail. Train several seeds and report the spread."],
+  ["Policies trained in simulation always work the same on a real robot.", false, "False. Friction, noise and delays differ: the sim-to-real gap."],
+  ["AlphaGo was built with a Deep Q-Network.", false, "False. It used policy and value networks with tree search, first learning from human games and then by self-play."]];
+$("#tfBox").innerHTML = TF.map(([s], i) => `<div class="q"><p class="stem">${s}</p><div class="opts"><button type="button" data-i="${i}" data-v="1">True</button><button type="button" data-i="${i}" data-v="0">False</button></div><p class="fb" aria-live="polite"></p></div>`).join("");
+$("#tfBox").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+  const [, ans, why] = TF[+b.dataset.i], right = (b.dataset.v === "1") === ans, q = b.closest(".q"), fb = q.querySelector(".fb");
+  q.querySelectorAll("button").forEach(x => x.classList.remove("right", "wrong")); b.classList.add(right ? "right" : "wrong");
+  fb.className = "fb " + (right ? "right" : "wrong"); fb.innerHTML = right ? `Correct. <span>${why}</span>` : "Not quite, think again.";
+}));
+
+/* ---------- Unit 5 ---------- */
+const WORDS = ["lemak", "goreng", "ayam"];
+const probs = () => { const T = +$("#lt").value, z = ["#l1", "#l2", "#l3"].map(id => num(id)/T), m = Math.max(...z), e = z.map(v => Math.exp(v - m)), s = e.reduce((a, b) => a + b); return e.map(v => v/s); };
+function temp(){
+  $("#ltVal").textContent = (+$("#lt").value).toFixed(1);
+  const p = probs(), cols = [css("--brand"), css("--classB"), css("--muted")];
+  $("#lBars").innerHTML = p.map((v, i) => bar(WORDS[i], v, cols[i])).join("");
+}
+["#l1", "#l2", "#l3", "#lt"].forEach(id => $(id).addEventListener("input", temp)); temp();
+$("#lS").addEventListener("click", () => { const p = probs(); const out = [];
+  for (let k = 0; k < 20; k++){ let u = Math.random(), i = 0; while (i < 2 && u > p[i]){ u -= p[i]; i++; } out.push(WORDS[i]); }
+  $("#lSamp").textContent = out.join(" "); });
+const DIGIT = [0,48,207,255,143,0,0,0,0,159,239,207,239,32,0,0,0,239,64,64,255,16,0,0,0,0,0,80,255,32,0,0,0,0,16,223,207,0,0,0,0,0,159,255,80,0,0,0,0,64,255,207,128,159,143,16,0,32,255,255,223,191,143,16].map(v => v/255);
+let EPS = DIGIT.map(() => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); });
+function drawPx(cv, px){ const c = cv.getContext("2d"), img = c.createImageData(8, 8);
+  px.forEach((v, i) => { const g = Math.max(0, Math.min(255, Math.round(255 - v*230))); img.data.set([g, g, Math.min(255, g + 8), 255], i*4); }); c.putImageData(img, 0, 0); }
+function diff(){
+  const ab = +$("#da").value, a = Math.sqrt(ab), b = Math.sqrt(1 - ab); $("#daVal").textContent = ab.toFixed(2);
+  drawPx($("#dc0"), DIGIT); drawPx($("#dc1"), DIGIT.map((v, i) => a*v + b*EPS[i]));
+  $("#dOut").innerHTML = `√ᾱ = ${f2(a)}, √(1 − ᾱ) = ${f2(b)}. ` + (ab > 0.85 ? "Little noise: the 2 is easy to see. Early steps of the forward process look like this." : ab < 0.1 ? "Almost pure noise: this is where generation starts. The model removes noise step by step until a digit appears." : "Partly noisy. The network sees this and must predict the noise ε that was added.");
+}
+$("#da").addEventListener("input", diff); diff();
+
+/* ---------- Unit 6 ---------- */
+function shapW(){
+  const v = ["#x0", "#x1", "#x2", "#x3"].map(id => +$(id).value), names = ["Base value", "Missed payments", "Income", "Years in job"];
+  ["#x0", "#x1", "#x2", "#x3"].forEach((id, i) => $(id + "Val").textContent = (i && v[i] > 0 ? "+" : "") + v[i].toFixed(2));
+  const pred = v.reduce((a, b) => a + b), xs = p => 170 + p*440, I = css("--ink"), M = css("--muted"), up = css("--bad"), dn = css("--ok"), B = css("--brand");
+  let s = "", run = 0;
+  v.forEach((d, i) => { const y = 14 + i*44, x0 = xs(i ? run : 0), x1 = xs(run + d);
+    const col = i === 0 ? B : d >= 0 ? up : dn;
+    s += `<text x="160" y="${y+22}" font-size="14" text-anchor="end" fill="${I}">${names[i]}</text><rect x="${Math.min(x0, x1)}" y="${y+6}" width="${Math.max(2, Math.abs(x1 - x0))}" height="24" rx="4" fill="${col}"/><text x="${Math.max(x0, x1) + 6}" y="${y+23}" font-size="14" fill="${I}">${i ? (d >= 0 ? "+" : "") + d.toFixed(2) : d.toFixed(2)}</text>`;
+    run += d; });
+  s += `<text x="160" y="${14 + 4*44 + 22}" font-size="14" text-anchor="end" font-weight="700" fill="${I}">Prediction</text><rect x="${xs(0)}" y="${14 + 4*44 + 6}" width="${Math.max(2, xs(pred) - xs(0))}" height="24" rx="4" fill="${I}"/><text x="${Math.max(xs(pred), xs(0)) + 6}" y="${14 + 4*44 + 23}" font-size="14" font-weight="700" fill="${I}">${pred.toFixed(2)}</text>`;
+  s += `<line x1="${xs(0.4)}" y1="6" x2="${xs(0.4)}" y2="224" stroke="${M}" stroke-dasharray="5 4"/><text x="${xs(0.4) + 4}" y="12" font-size="12" fill="${M}">reject at 0.40</text>`;
+  $("#xSvg").innerHTML = s;
+  const big = [["Missed payments", v[1]], ["Income", v[2]], ["Years in same job", v[3]]].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0];
+  $("#xOut").innerHTML = `${v.map(f2).join(" + ").replace(/\+ -/g, "− ")} = <b>${f2(pred)}</b> → <b>${pred >= 0.4 ? "rejected" : "approved"}</b>. Main reason: ${big[0].toLowerCase()} (${big[1] >= 0 ? "+" : ""}${f2(big[1])}).`;
+}
+["#x0", "#x1", "#x2", "#x3"].forEach(id => $(id).addEventListener("input", shapW)); shapW();
+function fair(){
+  const a = num("#fA"), aa = num("#fAa"), b = num("#fB"), ba = num("#fBa");
+  if (a <= 0 || b <= 0 || aa > a || ba > b){ $("#fF").textContent = "Check the numbers: approved cannot be more than applicants."; $("#fOut").textContent = ""; return; }
+  const ra = aa/a, rb = ba/b, lo = Math.min(ra, rb), hi = Math.max(ra, rb), ratio = hi ? lo/hi : 1;
+  $("#fF").innerHTML = `Rate A = ${aa}/${a} = ${(ra*100).toFixed(1)}% · Rate B = ${ba}/${b} = ${(rb*100).toFixed(1)}%<br>Ratio = lower ÷ higher = <b>${f2(ratio)}</b>`;
+  $("#fOut").textContent = ratio < 0.8 ? "Below 0.80: a warning sign of possible adverse impact. Investigate proxies, biased labels and error rates per group." : "At or above 0.80: no warning from this rule of thumb. Still compare error rates per group: equal approval rates do not prove fairness.";
+}
+["#fA", "#fAa", "#fB", "#fBa"].forEach(id => $(id).addEventListener("input", fair)); fair();
+
+/* ---------- Unit 7 ---------- */
+const MON = { base: 0 };
+const recallAt = m => 0.92 - 0.0004*m*m - 0.006*m;
+function mlops(){
+  const m = +$("#mm").value, th = +$("#mt").value; $("#mmVal").textContent = m; $("#mtVal").textContent = th.toFixed(2);
+  const rel = mm => recallAt(Math.max(0, mm - MON.base)), x = mm => 40 + mm*48, y = v => 200 - (v - 0.6)/0.35*190;
+  const I = css("--ink"), M = css("--muted"), B = css("--brand"), Bad = css("--bad");
+  let s = `<line x1="40" y1="200" x2="620" y2="200" stroke="${M}"/>`;
+  for (let k = 0; k <= 12; k += 3) s += `<text x="${x(k)}" y="216" font-size="12" text-anchor="middle" fill="${M}">${k}</text>`;
+  [0.7, 0.8, 0.9].forEach(v => s += `<text x="34" y="${y(v) + 4}" font-size="12" text-anchor="end" fill="${M}">${v}</text>`);
+  s += `<line x1="40" y1="${y(th)}" x2="620" y2="${y(th)}" stroke="${Bad}" stroke-dasharray="6 4"/>`;
+  let pts = []; for (let k = 0; k <= m; k++) pts.push(`${x(k)},${y(rel(k))}`);
+  s += `<polyline points="${pts.join(" ")}" fill="none" stroke="${B}" stroke-width="3"/><circle cx="${x(m)}" cy="${y(rel(m))}" r="6" fill="${rel(m) < th ? Bad : B}"/>`;
+  $("#mSvg").innerHTML = s;
+  const r = rel(m);
+  $("#mOut").textContent = `Month ${m}: recall ${r.toFixed(2)}. ` + (r < th ? "ALERT: below the threshold. Check the input data for drift, get fresh labels and retrain." : MON.base ? `Retrained at month ${MON.base}: recall is back up.` : "No alert yet. Keep monitoring inputs, predictions and recall as labels arrive.");
+}
+["#mm", "#mt"].forEach(id => $(id).addEventListener("input", mlops));
+$("#mR").addEventListener("click", () => { MON.base = +$("#mm").value; mlops(); }); mlops();
+
+/* ---------- Unit 8 ---------- */
+const OPTS = ["CNN image classification", "Object detection (YOLO)", "Segmentation (U-Net)", "Time-series forecasting (LSTM)", "Reinforcement learning", "Regression or gradient boosting", "Autoencoder anomaly detection", "LLM with RAG"];
+const PAIRS = [["Predict travel time on a highway for the next hour", 3], ["Decide how long each traffic light stays green", 4], ["Find potholes in dashcam video", 1], ["Name the disease on a paddy leaf photo", 0], ["Predict oil palm yield per hectare from weather and satellite data", 5], ["Flag unusual readings from farm soil sensors", 6], ["Outline a tumour in an MRI scan", 2], ["Answer staff questions about hospital procedures from official documents", 7]];
+$("#mBox").innerHTML = PAIRS.map(([p], i) => `<div class="match"><span>${p}</span><select class="txt" id="m${i}" aria-label="Technique for: ${esc(p)}"><option value="">Choose…</option>${OPTS.map((o, j) => `<option value="${j}">${o}</option>`).join("")}</select></div>`).join("");
+$("#mChk").addEventListener("click", () => { let ok = 0;
+  PAIRS.forEach(([, a], i) => { const sel = $("#m"+i), right = +sel.value === a && sel.value !== ""; ok += right; sel.style.borderColor = sel.value === "" ? "" : right ? css("--ok") : css("--bad"); });
+  $("#mRes").textContent = `${ok} of ${PAIRS.length} correct.` + (ok === PAIRS.length ? " Well done: the same techniques work across sectors." : " Green borders are right, red are not yet: try again."); });
+
+/* ---------- Quizzes ---------- */
+const QUIZ = {
+ mdp:[["What does the discount factor γ control?",["The learning speed","How much future rewards count","The exploration rate","The number of actions"],1,"γ near 0 is short-sighted, near 1 is far-sighted."],
+      ["Rewards 0, 0, 10 with γ = 0.9. What is the return G?",["10","9","8.1","0.81"],2,"0.9² × 10 = 8.1."],
+      ["Which statement is the Markov property?",["The reward is always positive","The next state depends only on the current state and action","Actions are random","The environment never changes"],1,"The present state holds everything needed to predict what happens next."]],
+ ql:[["In Q-learning, what is the target when the next state is terminal?",["r + γ max Q(s′)","Only r","0","Q(s, a)"],1,"There is no future after a terminal state."],
+     ["Q = 2, r = 0, max Q(s′) = 7, α = 0.5, γ = 0.9. New Q?",["4.15","6.3","3.5","7"],0,"Target 6.3, error 4.3, 2 + 0.5 × 4.3 = 4.15."],
+     ["Why can’t a Q-table handle Atari games from pixels?",["Too few actions","Far too many possible states and no generalisation","No rewards","Games are deterministic"],1,"A neural network generalises across similar states: that is DQN."]],
+ deep:[["What does experience replay do in DQN?",["Plays the game twice","Trains on random samples of past steps","Removes the reward","Copies the target network"],1,"Random mini-batches break the correlation between successive frames."],
+       ["When is a policy gradient method a better choice than DQN?",["Few discrete actions","Continuous actions such as robot joint angles","No rewards","Tabular problems"],1,"DQN needs a max over actions; a policy network can output a continuous action."],
+       ["Which RL method is used in RLHF to align chatbots?",["k-means","PPO","DBSCAN","Naive Bayes"],1,"PPO, an actor-critic method, updates the language model towards preferred answers."]],
+ llm:[["Lowering the temperature makes an LLM’s output…",["More random","More predictable","Longer","Multilingual"],1,"Low T sharpens the probabilities towards the top token."],
+      ["What does RAG do?",["Retrains the whole model","Adds retrieved documents to the prompt so answers are grounded","Removes noise from images","Compresses the model"],1,"Retrieval-augmented generation reduces hallucinations and uses up-to-date sources."],
+      ["A diffusion model is trained to predict…",["The class label","The noise that was added","The next word","The reward"],1,"Removing predicted noise step by step generates an image."]],
+ xai:[["Base value 0.20 and SHAP values +0.30, −0.10, +0.05. The prediction is…",["0.45","0.25","0.65","0.20"],0,"0.20 + 0.30 − 0.10 + 0.05 = 0.45."],
+      ["Approval rates 40% (group B) and 60% (group A). The ratio is…",["0.40","0.67","1.50","0.20"],1,"40 ÷ 60 = 0.67, below 0.80: investigate."],
+      ["A model never sees ethnicity but uses postcode. Why can it still be unfair?",["Postcode is random","Postcode can act as a proxy for ethnicity","Logistic regression is biased","It cannot be unfair"],1,"Proxies carry information about protected groups."]],
+ mlops:[["Fraudsters change tactics, so the same inputs now mean something different. This is…",["Data drift","Concept drift","Overfitting","Underfitting"],1,"The relationship between inputs and the label changed."],
+        ["Which tool packages a model with its exact environment?",["Docker","Excel","k-means","SHAP"],0,"A container runs the same way on every machine."],
+        ["A plant-disease app must work offline on a farm. Which deployment?",["Batch","Real-time cloud API","Edge / on-device","None"],2,"The model runs on the phone itself, with no internet needed."]]
+};
+document.querySelectorAll(".quiz").forEach(box => {
+  box.insertAdjacentHTML("beforeend", `<h3>Check your understanding</h3>`);
+  QUIZ[box.dataset.quiz].forEach(([stem, opts, ans, why]) => {
+    const q = document.createElement("div"); q.className = "q";
+    q.innerHTML = `<p class="stem">${stem}</p><div class="opts">${opts.map((o,i)=>`<button type="button" data-i="${i}">${o}</button>`).join("")}</div><p class="fb" aria-live="polite"></p>`;
+    q.querySelectorAll(".opts button").forEach(b => b.addEventListener("click", () => {
+      const right = +b.dataset.i === ans, fb = q.querySelector(".fb");
+      q.querySelectorAll(".opts button").forEach(x => x.classList.remove("right","wrong")); b.classList.add(right ? "right" : "wrong");
+      fb.className = "fb " + (right ? "right" : "wrong"); fb.innerHTML = right ? `Correct. <span>${why}</span>` : "Not quite, try again.";
+    }));
+    box.appendChild(q);
+  });
+});
+matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => { gwDraw(); shapW(); mlops(); temp(); pg(); });
+</script>
+</body>
+</html>
